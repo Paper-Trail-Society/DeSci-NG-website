@@ -109,12 +109,12 @@ const ViewPaperContent = ({ paperId }: { paperId: string }) => {
           </TooltipInfo>
 
           {paper.ipfsCid && (
-            <Link
+            <a
               href={`/api/ipfs/${paper.ipfsCid}`}
               className="underline underline-offset-4"
             >
               View PDF
-            </Link>
+            </a>
           )}
         </div>
 

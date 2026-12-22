@@ -22,9 +22,10 @@ const PressBodyParagraph = ({ content }: { content: PressBodyContent }) => {
 
     if (segment.href) {
       const isExternal = segment.href.startsWith("http");
+      const SegmentLink = segment.href.includes("/api/ipfs/") ? "a" : Link;
 
       return (
-        <Link
+        <SegmentLink
           key={key}
           href={segment.href}
           target={isExternal ? "_blank" : undefined}
@@ -32,7 +33,7 @@ const PressBodyParagraph = ({ content }: { content: PressBodyContent }) => {
           className="underline underline-offset-4 transition-colors hover:text-primary"
         >
           {segment.text}
-        </Link>
+        </SegmentLink>
       );
     }
 
