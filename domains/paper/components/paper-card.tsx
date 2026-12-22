@@ -15,9 +15,7 @@ const PaperCard = (props: Paper) => {
     <Card className="border-none rounded-md shadow-md w-full">
       <CardHeader>
         <Text size={"xs"} className="hover:underline">
-          <Link href={`/api/ipfs/${ipfsCid}`}>
-            [view pdf]
-          </Link>
+          <a href={`/api/ipfs/${ipfsCid}`}>[view pdf]</a>
         </Text>
         <CardTitle>
           <Link href={`/paper/${slug}`}>{title}</Link>
