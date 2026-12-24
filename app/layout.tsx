@@ -31,11 +31,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <script
-          defer
-          src="https://cloud.umami.is/script.js"
-          data-website-id="4b54eb0f-a700-48c1-b293-cbd68bb9689f"
-        ></script>
+        {process.env.NODE_ENV === "production" && (
+          <script defer src="/nubian-analytics.js"></script>
+        )}
       </head>
       <body className={`${spaceGrotesk.className} antialiased`}>
         <ReactQueryProviders>
