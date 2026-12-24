@@ -84,7 +84,7 @@ const SearchPageContent = () => {
               Back
             </Button>
           </div>
-          <div className="space-y-4 lg:w-2/5 md:w-4/5 w-full">
+          <div className="space-y-4 lg:w-3/5 md:w-4/5 w-full">
             <section>
               {searchQuery && (
                 <Text as="p" className="w-full text-left">
