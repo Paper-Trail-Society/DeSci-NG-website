@@ -1,145 +1,140 @@
 "use client";
 import { Text } from "@/components/ui/text";
-import React from "react";
+import { FileTextIcon } from "lucide-react";
 import useGetPaper from "../hooks/use-get-paper";
-import { TooltipInfo } from "@/components/ui/tooltip-info";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { useAuthContext } from "@/lib/contexts/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import PaperComments from "./paper-comments";
-import { PaperAuthor } from "../types";
+import type { Paper } from "../types";
 
-const PaperHeader = ({
-  paperId,
-  title,
-  author,
-}: {
-  paperId: number;
-  title: string;
-  author: PaperAuthor;
-}) => {
+const PaperByline = ({
+  user: author,
+  status,
+  createdAt,
+}: Pick<Paper, "user" | "status" | "createdAt">) => (
+  <div className="flex min-w-0 items-center gap-2">
+    <Avatar size="sm" className="hidden sm:flex">
+      <AvatarFallback className="text-xs h-6 w-6 rounded-full font-medium uppercase text-foreground/80">
+        {author.name.charAt(0)}
+      </AvatarFallback>
+    </Avatar>
+    <div className="min-w-0 text-muted-foreground">
+      <Link
+        href={`/profile/${author.id}`}
+        className="block break-words text-sm underline underline-offset-4"
+      >
+        {author.name}
+      </Link>
+      {createdAt && (
+        <Text size="xs" className="mt-1">
+          {status === "published" ? "Published on" : "Uploaded on"}{" "}
+          <time dateTime={createdAt}>{format(createdAt, "PP")}</time>
+        </Text>
+      )}
+    </div>
+  </div>
+);
+
+const PaperHeader = ({ paper }: { paper: Paper }) => {
   const { user, isAuthenticated } = useAuthContext();
+  const { id, title, user: author, createdAt, status } = paper;
 
   return (
-    <header className="flex flex-col gap-3">
+    <header className="flex flex-col gap-4 sm:gap-3">
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
-        <Text as="h2" size={"2xl"} weight={"semibold"} className="text-left">
+        <Text
+          as="h1"
+          size="xl"
+          weight="semibold"
+          className="min-w-0 break-words text-left text-pretty sm:text-2xl"
+        >
           {title}
         </Text>
 
         {isAuthenticated && user.id === author.id && (
-          <Link href={`/paper/${paperId}/edit`} className="self-start">
-            <Button variant="outline" size="sm" className="px-4">
-              Edit
-            </Button>
-          </Link>
+          <Button asChild variant="outline" size="sm" className="self-start px-4">
+            <Link href={`/paper/${id}/edit`}>Edit</Link>
+          </Button>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <Avatar size="sm">
-          <AvatarFallback className="text-xs h-6 w-6 rounded-full font-medium uppercase text-foreground/80">
-            {author.name.charAt(0)}
-          </AvatarFallback>
-        </Avatar>
-        <Text size={"sm"} className="text-muted-foreground">
-          <Link
-            href={`/profile/${author.id}`}
-            className="underline underline-offset-4"
-          >
-            {author.name}
-          </Link>
-        </Text>
-      </div>
+      <PaperByline user={author} createdAt={createdAt} status={status} />
+      <PaperKeywords keywords={paper.keywords} />
     </header>
   );
 };
 
-const PaperAbstract = ({ abstract }: { abstract: string }) => {
+const PaperKeywords = ({ keywords }: Pick<Paper, "keywords">) => {
+  if (!keywords?.length) return null;
+
   return (
-    <Text size={"sm"} className="leading-relaxed text-sm text-foreground/90">
-      {abstract}
-    </Text>
+    <section className="break-words text-xs leading-5 sm:flex sm:items-baseline sm:gap-1">
+      <Text as="h2" size="xs" weight="medium" className="inline sm:block">
+        Keywords:
+      </Text>{" "}
+      <ul className="inline text-muted-foreground sm:min-w-0 sm:text-[13px] sm:leading-[22px]">
+        {keywords.map((keyword, index) => (
+          <li key={keyword.id ?? keyword.name} className="inline">
+            {keyword.name}
+            {index < keywords.length - 1 && ", "}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 };
+
+const PaperAbstract = ({
+  abstract,
+  ipfsCid,
+}: Pick<Paper, "abstract" | "ipfsCid">) => (
+  <section className="border-t pt-1.5">
+    <div className="flex min-h-11 items-center justify-between gap-3">
+      <Text as="h2" size="md" weight="semibold">
+        Abstract
+      </Text>
+      {ipfsCid && (
+        <Button
+          asChild
+          variant="link"
+          size="none"
+          className="min-h-11 gap-1.5 hover:underline"
+        >
+          <a href={`/api/ipfs/${ipfsCid}`}>
+            <FileTextIcon className="size-4" aria-hidden="true" />
+            View PDF
+          </a>
+        </Button>
+      )}
+    </div>
+    <Text as="p" size="sm" className="leading-relaxed text-foreground/90">
+      {abstract}
+    </Text>
+  </section>
+);
 
 const ViewPaperContent = ({ paperId }: { paperId: string }) => {
   const { data: paper, isPending } = useGetPaper({ id: paperId });
 
-  if (isPending && !paper) {
-    return (
-      <div className="flex flex-col gap-6 lg:w-3/5 md:w-4/5 w-full px-6 mx-auto">
-        <Text as="p" size={"md"} className="text-center text-muted-foreground">
-          Loading paper...
-        </Text>
-      </div>
-    );
-  }
-
   if (!paper) {
     return (
-      <div className="flex flex-col gap-6 lg:w-3/5 md:w-4/5 w-full px-6 mx-auto">
-        <Text as="p" size={"md"} className="text-center text-muted-foreground">
-          Paper not found
-        </Text>
-      </div>
+      <Text as="p" size="md" className="text-center text-muted-foreground">
+        {isPending ? "Loading paper..." : "Paper not found"}
+      </Text>
     );
   }
 
   return (
-    <div className="flex flex-col gap-10 lg:w-3/5 md:w-4/5 w-full px-6 mx-auto">
-      <div className="flex flex-col gap-3">
-        <PaperHeader
-          paperId={paper.id}
-          title={paper.title}
-          author={paper.user}
-        />
+    <article className="flex flex-col gap-7">
+      <PaperHeader paper={paper} />
 
-        <PaperAbstract abstract={paper.abstract} />
-      </div>
-
-      <section className="flex flex-col gap-3 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-3">
-          <TooltipInfo text="Coming soon" classNameTrigger="cursor-pointer">
-            <span className="rounded-full border px-2 py-0.5">
-              AI Cross-Ref
-            </span>
-          </TooltipInfo>
-
-          {paper.ipfsCid && (
-            <a
-              href={`/api/ipfs/${paper.ipfsCid}`}
-              className="underline underline-offset-4"
-            >
-              View PDF
-            </a>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <span>
-            Uploaded on {format(paper.createdAt ?? new Date(), "PPpp")}
-          </span>
-
-          {paper && paper.keywords && paper.keywords.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {paper.keywords.map((keyword) => (
-                <span
-                  key={keyword.id ?? keyword.name}
-                  className="rounded-full border px-2 py-0.5 text-[11px]"
-                >
-                  {keyword.name}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+      <PaperAbstract abstract={paper.abstract} ipfsCid={paper.ipfsCid} />
 
       <section className="flex flex-col gap-2">
-        <Text as="p" size={"md"} weight={"semibold"}>
+        <Text as="h2" size="md" weight="semibold">
           Notes
         </Text>
 
@@ -158,8 +153,8 @@ const ViewPaperContent = ({ paperId }: { paperId: string }) => {
         )}
       </section>
 
-      {paper && <PaperComments paperId={paper.id} />}
-    </div>
+      <PaperComments paperId={paper.id} />
+    </article>
   );
 };
 

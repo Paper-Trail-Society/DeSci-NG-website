@@ -8,11 +8,13 @@ import { cn } from "@/lib/utils/css";
 const PaperSearchInput = ({
   className,
   defaultValue,
+  placeholder = "Search papers by topic, author, or affiliated institution",
   fieldId,
   categoryId,
 }: {
   className?: string;
   defaultValue?: string;
+  placeholder?: string;
   fieldId?: string;
   categoryId?: string;
 }) => {
@@ -31,7 +33,8 @@ const PaperSearchInput = ({
       <form onSubmit={onSearch}>
         <Input
           type="text"
-          placeholder="Search papers by topic, author, or affiliated institution"
+          aria-label="Search papers"
+          placeholder={placeholder}
           className="md:p-6 py-6 px-4 bg-[#F3E7E780] placeholder:text-xs"
           name="search"
           defaultValue={defaultValue}
