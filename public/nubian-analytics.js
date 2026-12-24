@@ -60,8 +60,13 @@
 
   // Construct event data from permitted values only. Never pass the original
   // form, API response or tracker payload through to Umami.
-  function searchEvent(name, data, page) {
+  function eventData(name, data, page) {
     const { pathname, searchParams } = page;
+    if (name === "paper_pdf_click") {
+      if (!pathname.startsWith("/paper/")) return false;
+      if (!Number.isSafeInteger(data?.paperId) || data.paperId < 1) return false;
+      return { paperId: data.paperId };
+    }
     if (name === "search_submit") {
       if (pathname === "/") return { source: "home" };
       if (pathname === "/search") return { source: "search" };
@@ -128,7 +133,7 @@
       referrer: referrerUrl(payload.referrer),
     };
     if (type === "event" && (payload.name || payload.data)) {
-      const data = searchEvent(payload.name, payload.data, page);
+      const data = eventData(payload.name, payload.data, page);
       if (!data) return false;
       return { ...clean, name: payload.name, data };
     }

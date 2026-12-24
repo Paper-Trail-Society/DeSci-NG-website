@@ -1,9 +1,12 @@
-type SearchEvent =
+import type { Paper } from "@/domains/paper/types";
+
+type AnalyticsEvent =
   | "search_submit"
   | "search_filter"
   | "search_results"
   | "search_no_results"
-  | "search_result_click";
+  | "search_result_click"
+  | "paper_pdf_click";
 
 type ResultTarget = "paper" | "pdf";
 type EventData = Record<string, number | ResultTarget>;
@@ -11,14 +14,14 @@ type EventData = Record<string, number | ResultTarget>;
 declare global {
   interface Window {
     nubianBeforeSend?: (type: string, payload: unknown) => unknown;
-    umami?: { track: (name: SearchEvent, data: EventData) => Promise<unknown> };
+    umami?: { track: (name: AnalyticsEvent, data: EventData) => Promise<unknown> };
   }
 }
 
 const pendingKey = "nubian.pendingSearch";
 const pendingLifetime = 60_000;
 
-function track(name: SearchEvent, data: EventData) {
+function track(name: AnalyticsEvent, data: EventData) {
   try {
     if (window.nubianBeforeSend) {
       void window.umami?.track(name, data).catch(() => {});
@@ -70,4 +73,8 @@ export function recordSearchResults(total: number) {
 
 export function recordResultClick(paperId: number, target: ResultTarget) {
   track("search_result_click", { paperId, target });
+}
+
+export function recordPaperPdfClick({ id, status }: Pick<Paper, "id" | "status">) {
+  if (status === "published") track("paper_pdf_click", { paperId: id });
 }

@@ -5,6 +5,7 @@ import useGetPaper from "../hooks/use-get-paper";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { recordPaperPdfClick } from "@/lib/analytics/events";
 import { useAuthContext } from "@/lib/contexts/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import PaperComments from "./paper-comments";
@@ -87,23 +88,23 @@ const PaperKeywords = ({ keywords }: Pick<Paper, "keywords">) => {
   );
 };
 
-const PaperAbstract = ({
-  abstract,
-  ipfsCid,
-}: Pick<Paper, "abstract" | "ipfsCid">) => (
+const PaperAbstract = ({ paper }: { paper: Paper }) => (
   <section className="border-t pt-1.5">
     <div className="flex min-h-11 items-center justify-between gap-3">
       <Text as="h2" size="md" weight="semibold">
         Abstract
       </Text>
-      {ipfsCid && (
+      {paper.ipfsCid && (
         <Button
           asChild
           variant="link"
           size="none"
           className="min-h-11 gap-1.5 hover:underline"
         >
-          <a href={`/api/ipfs/${ipfsCid}`}>
+          <a
+            href={`/api/ipfs/${paper.ipfsCid}`}
+            onClick={() => recordPaperPdfClick(paper)}
+          >
             <FileTextIcon className="size-4" aria-hidden="true" />
             View PDF
           </a>
@@ -111,7 +112,7 @@ const PaperAbstract = ({
       )}
     </div>
     <Text as="p" size="sm" className="leading-relaxed text-foreground/90">
-      {abstract}
+      {paper.abstract}
     </Text>
   </section>
 );
@@ -131,7 +132,7 @@ const ViewPaperContent = ({ paperId }: { paperId: string }) => {
     <article className="flex flex-col gap-7">
       <PaperHeader paper={paper} />
 
-      <PaperAbstract abstract={paper.abstract} ipfsCid={paper.ipfsCid} />
+      <PaperAbstract paper={paper} />
 
       <section className="flex flex-col gap-2">
         <Text as="h2" size="md" weight="semibold">
