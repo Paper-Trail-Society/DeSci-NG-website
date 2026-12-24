@@ -4,6 +4,7 @@ import { SearchIcon } from "lucide-react";
 import React, { FormEvent } from "react";
 import { Input } from "../ui/input";
 import { cn } from "@/lib/utils/css";
+import { startSearch } from "@/lib/analytics/search";
 
 const PaperSearchInput = ({
   className,
@@ -21,10 +22,13 @@ const PaperSearchInput = ({
   const onSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
-    const searchQuery = new FormData(form).get("search") as string;
+    const searchQuery = String(new FormData(form).get("search") ?? "").trim();
     const params = new URLSearchParams();
-    if (searchQuery.trim()) params.set("q", searchQuery.trim());
-   
+    if (searchQuery) {
+      params.set("q", searchQuery);
+      startSearch();
+    }
+
     window.location.href = `/search?${params.toString()}`;
   };
 

@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import PaperCard from "@/domains/paper/components/paper-card";
 import useGetPapers from "@/domains/paper/hooks/use-get-papers";
+import { recordResultClick, recordSearchResults } from "@/lib/analytics/search";
 import { ChevronLeftIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
 const SearchPageContent = () => {
   const searchParams = useSearchParams();
@@ -21,7 +22,7 @@ const SearchPageContent = () => {
   const page = Number(searchParams.get("page") ?? "1");
   const currentPageNumber = Number.isSafeInteger(page) && page > 0 ? page : 1;
 
-  const { data: response, isPending: isLoadingPapers } = useGetPapers({
+  const { data: response, isPending: isLoadingPapers, isSuccess } = useGetPapers({
     search: searchQuery || undefined,
     fieldId: fieldId || undefined,
     categoryId: categoryId || undefined,
@@ -29,6 +30,21 @@ const SearchPageContent = () => {
   });
 
   const totalPages = response ? Math.ceil(response.total / response.size) : 1;
+  const hasSearch = Boolean(searchQuery.trim() || fieldId || categoryId);
+  const total = response?.total;
+
+  useEffect(() => {
+    if (!isSuccess || total === undefined || !hasSearch || currentPageNumber !== 1) return;
+
+    const report = () => recordSearchResults(total);
+    if (window.umami) {
+      report();
+      return;
+    }
+    // The first results can hydrate before the deferred tracker finishes loading.
+    window.addEventListener("nubian:analytics-ready", report, { once: true });
+    return () => window.removeEventListener("nubian:analytics-ready", report);
+  }, [isSuccess, total, hasSearch, currentPageNumber, searchQuery, fieldId, categoryId]);
 
   // searchParams with a provided key/value pair
   const createQueryString = useCallback(
@@ -100,9 +116,15 @@ const SearchPageContent = () => {
                 Loading papers...
               </Text>
             ) : response?.data.length ? (
-              response.data.map((paper) => {
-                return <PaperCard key={paper.id} {...paper} />;
-              })
+              response.data.map((paper) => (
+                <PaperCard
+                  key={paper.id}
+                  {...paper}
+                  onResultClick={hasSearch
+                    ? (target) => recordResultClick(paper.id, target)
+                    : undefined}
+                />
+              ))
             ) : (
               <Text as="p" className="text-center w-full">
                 {searchQuery ? (
