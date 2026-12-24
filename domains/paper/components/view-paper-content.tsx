@@ -71,18 +71,15 @@ const PaperKeywords = ({ keywords }: Pick<Paper, "keywords">) => {
   if (!keywords?.length) return null;
 
   return (
-    <section className="break-words text-xs leading-5 sm:flex sm:items-baseline sm:gap-2">
+    <section className="break-words text-xs leading-5 sm:flex sm:items-baseline sm:gap-1">
       <Text as="h2" size="xs" weight="medium" className="inline sm:block">
-        Keywords<span className="sm:hidden">: </span>
-      </Text>
-      <ul className="inline text-muted-foreground sm:flex sm:min-w-0 sm:flex-wrap sm:gap-1.5 sm:leading-4">
+        Keywords:
+      </Text>{" "}
+      <ul className="inline text-muted-foreground sm:min-w-0 sm:text-[13px] sm:leading-[22px]">
         {keywords.map((keyword, index) => (
-          <li
-            key={keyword.id ?? keyword.name}
-            className="inline max-w-full sm:rounded-full sm:border sm:px-2 sm:py-0.5"
-          >
+          <li key={keyword.id ?? keyword.name} className="inline">
             {keyword.name}
-            {index < keywords.length - 1 && <span className="sm:hidden">, </span>}
+            {index < keywords.length - 1 && ", "}
           </li>
         ))}
       </ul>
