@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { Text } from "../ui/text";
+import { startSearch } from "@/lib/analytics/search";
 
 const categories = [
   {
@@ -61,7 +62,11 @@ const CategoriesSection = () => {
           transition={{ duration: 0.5, delay: idx * 0.15 }}
           className="flex flex-col gap-2 lg:w-1/4 md:w-1/3 w-full h-full shadow-md transition-shadow hover:shadow-xl rounded-lg bg-transparent"
         >
-            <Link href={`/search?fieldId=${category.fieldId}&categoryId=${category.categoryId ?? ''}`} className="block">
+            <Link
+              href={`/search?fieldId=${category.fieldId}&categoryId=${category.categoryId ?? ''}`}
+              onNavigate={() => startSearch(category)}
+              className="block"
+            >
               <CardHeader className="p-0">
                 <Image
                   src={category.imageUrl}

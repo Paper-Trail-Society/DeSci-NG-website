@@ -56,6 +56,50 @@
     }
   }
 
+  const validFilter = value => Number.isInteger(value) && value > 0 && value <= 999999;
+
+  // Construct event data from permitted values only. Never pass the original
+  // form, API response or tracker payload through to Umami.
+  function searchEvent(name, data, page) {
+    const { pathname, searchParams } = page;
+    if (name === "search_submit") {
+      if (pathname === "/") return { source: "home" };
+      if (pathname === "/search") return { source: "search" };
+      if (pathname.startsWith("/paper/")) return { source: "paper" };
+      return false;
+    }
+    if (name === "search_filter") {
+      if (pathname !== "/" || !validFilter(data?.fieldId)) return false;
+      const filters = { fieldId: data.fieldId };
+      if (data.categoryId !== undefined) {
+        if (!validFilter(data.categoryId)) return false;
+        filters.categoryId = data.categoryId;
+      }
+      return filters;
+    }
+    if (pathname !== "/search") return false;
+    const keyword = searchParams.has("mode");
+    const fieldId = Number(searchParams.get("fieldId"));
+    const categoryId = Number(searchParams.get("categoryId"));
+    if (!keyword && !fieldId && !categoryId) return false;
+
+    const context = { mode: keyword ? "keyword" : "filter" };
+    if (fieldId) context.fieldId = fieldId;
+    if (categoryId) context.categoryId = categoryId;
+    const pageNumber = Number(searchParams.get("page") || "1");
+    if (name === "search_result_click") {
+      if (!Number.isSafeInteger(data?.paperId) || data.paperId < 1) return false;
+      if (data.target !== "paper" && data.target !== "pdf") return false;
+      return { ...context, page: pageNumber, paperId: data.paperId, target: data.target };
+    }
+    if (pageNumber !== 1) return false;
+    if (name === "search_no_results" && data?.total === 0) return { ...context, total: 0 };
+    if (name === "search_results" && Number.isSafeInteger(data?.total) && data.total > 0) {
+      return { ...context, total: data.total };
+    }
+    return false;
+  }
+
   window.nubianBeforeSend = (type, payload) => {
     if (!payload?.url) return false;
     let page;
@@ -78,14 +122,16 @@
       };
     }
 
-    // Page views only. Approve custom event fields explicitly as they're introduced.
-    if (type !== "performance" && (type !== "event" || payload.name || payload.data)) {
-      return false;
-    }
+    if (type !== "performance" && type !== "event") return false;
     const clean = {
       website, screen, language, hostname: page.hostname, url: page.href,
       referrer: referrerUrl(payload.referrer),
     };
+    if (type === "event" && (payload.name || payload.data)) {
+      const data = searchEvent(payload.name, payload.data, page);
+      if (!data) return false;
+      return { ...clean, name: payload.name, data };
+    }
     if (type === "performance") {
       for (const key of ["lcp", "cls", "inp", "fcp", "ttfb", "duration"]) {
         if (Number.isFinite(payload[key])) clean[key] = payload[key];
@@ -103,5 +149,6 @@
   script.dataset.excludeHash = "true";
   script.dataset.performance = "true";
   script.dataset.errors = "true";
+  script.onload = () => window.dispatchEvent(new Event("nubian:analytics-ready"));
   document.head.appendChild(script);
 })();

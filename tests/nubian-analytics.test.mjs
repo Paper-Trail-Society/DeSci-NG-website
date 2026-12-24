@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { recordResultClick, recordSearchResults, startSearch } from "../lib/analytics/search.ts";
 
 const source = readFileSync(new URL("../public/nubian-analytics.js", import.meta.url), "utf8");
 const origin = "https://nubianresearch.com";
@@ -105,4 +106,136 @@ test("restrict monitoring to numeric vitals and redacted error categories", () =
   assert.equal(error.url, "/search");
   assert.equal(send("error", { ...sample, name: "private" }).name, "Error");
   assert.doesNotMatch(JSON.stringify([performance, error]), /private/);
+});
+
+function searchBrowser(t) {
+  const [{ send }] = load();
+  const events = [];
+  const storage = new Map();
+  const tracker = {
+    async track(name, data) {
+      const event = send("event", { name, data, url: window.location.href });
+      if (event) events.push(event);
+    },
+  };
+  globalThis.window = {
+    location: new URL(origin),
+    umami: tracker,
+    nubianBeforeSend: send,
+    sessionStorage: {
+      getItem: key => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    },
+  };
+  t.after(() => { delete globalThis.window; });
+  return { events, storage, tracker };
+}
+
+test("keyword result is counted once after hydration without storing or sending the query", t => {
+  const { events, storage, tracker } = searchBrowser(t);
+  window.location = new URL("/search?q=previous", origin);
+  startSearch();
+  assert.doesNotMatch(JSON.stringify([...storage]), /previous/);
+  window.location = new URL("/search?q=test%40example.org", origin);
+  window.umami = undefined;
+  recordSearchResults(0);
+  assert.equal(storage.size, 1);
+  window.umami = tracker;
+  recordSearchResults(0);
+  recordSearchResults(0);
+  recordSearchResults(12);
+  assert.equal(storage.size, 0);
+  assert.deepEqual(events.map(e => e.name), ["search_submit", "search_no_results"]);
+  assert.equal(events[0].data.source, "search");
+  assert.equal(events[1].data.mode, "keyword");
+  assert.equal(events[1].data.total, 0);
+  assert.doesNotMatch(JSON.stringify(events), /previous|example.org/);
+});
+
+test("filter selections keep numeric context; page two and returning don't repeat results", t => {
+  const { events } = searchBrowser(t);
+  startSearch({ fieldId: 11, categoryId: 42 });
+  window.location = new URL("/search?fieldId=11&categoryId=42", origin);
+  recordSearchResults(30);
+  window.location.searchParams.set("page", "2");
+  recordSearchResults(0);
+  recordResultClick(23, "paper");
+  recordResultClick(23, "pdf");
+  window.location.searchParams.delete("page");
+  recordSearchResults(30);
+  assert.deepEqual(events.map(e => e.name), [
+    "search_filter", "search_results", "search_result_click", "search_result_click",
+  ]);
+  assert.equal(events[1].data.total, 30);
+  assert.equal(events[1].data.mode, "filter");
+  assert.equal(events[2].data.page, 2);
+  assert.equal(events[2].data.target, "paper");
+  assert.equal(events[3].data.target, "pdf");
+  assert.equal(events[3].data.paperId, 23);
+  for (const event of events) {
+    assert.equal(event.data.fieldId, 11);
+    assert.equal(event.data.categoryId, 42);
+  }
+});
+
+test("browse, direct entry, mismatched filters and expired markers don't create outcomes", t => {
+  const { events, storage } = searchBrowser(t);
+  window.location = new URL("/search", origin);
+  recordSearchResults(0);
+  recordResultClick(23, "paper");
+  window.location.search = "?q=test";
+  recordSearchResults(8);
+  window.location = new URL(origin);
+  startSearch({ fieldId: 9, categoryId: null });
+  window.location = new URL("/search?fieldId=7&categoryId=", origin);
+  recordSearchResults(0);
+  startSearch();
+  for (const key of storage.keys()) storage.set(key, JSON.stringify({ at: Date.now() - 120000 }));
+  window.location.search = "?q=new";
+  recordSearchResults(0);
+  assert.deepEqual(events.map(e => e.name), ["search_filter", "search_submit"]);
+});
+
+test("blocked tracking or storage never prevents the action", t => {
+  const { events, storage, tracker } = searchBrowser(t);
+  window.nubianBeforeSend = undefined;
+  startSearch();
+  recordResultClick(1, "pdf");
+  assert.equal(storage.size, 0);
+  assert.equal(events.length, 0);
+  window.nubianBeforeSend = load()[0].send;
+  window.umami = undefined;
+  startSearch();
+  assert.equal(storage.size, 0);
+  window.umami = tracker;
+  Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } });
+  startSearch();
+  window.location = new URL("/search?q=test", origin);
+  recordSearchResults(0);
+  assert.deepEqual(events.map(e => e.name), ["search_submit"]);
+});
+
+test("only approved search properties survive and only on the relevant routes", () => {
+  const [{ send }] = load();
+  const url = "/search?q=secret&fieldId=9&token=secret";
+  const input = { name: "search_result_click", url, title: "secret", id: "secret",
+    data: { paperId: 7, target: "paper", query: "secret", slug: "secret", fieldId: "secret" } };
+  const event = send("event", input);
+  assert.doesNotMatch(JSON.stringify(event), /secret/);
+  assert.equal(event.data.fieldId, 9);
+  for (const path of ["/", "/search", "/profile/test", "/dashboard/profile"]) {
+    assert.equal(send("event", { ...input, url: path }), false);
+  }
+  for (const data of [{ paperId: "secret", target: "pdf" }, { paperId: 7, target: "secret" }]) {
+    assert.equal(send("event", { ...input, data }), false);
+  }
+  for (const total of [-1, "0", null, NaN, Infinity, 0.1]) {
+    for (const name of ["search_results", "search_no_results"]) {
+      assert.equal(send("event", { name, data: { total }, url }), false);
+    }
+  }
+  assert.equal(send("event", { name: "search_results", data: { total: 1 }, url: url + "&page=2" }), false);
+  assert.equal(send("event", { name: "search_filter", data: { fieldId: "secret" }, url: "/" }), false);
+  assert.equal(send("event", { name: "search_submit", url: "/paper/abc" }).data.source, "paper");
 });

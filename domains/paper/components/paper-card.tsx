@@ -7,18 +7,26 @@ import { ABSTRACT_PREVIEW_LENGTH } from "../constants";
 import { Button } from "@/components/ui/button";
 import { ChevronUp } from "lucide-react";
 
-const PaperCard = (props: Paper) => {
-  const { title, abstract, user, id, slug, ipfsCid } = props;
+type PaperCardProps = Paper & {
+  onResultClick?: (target: "paper" | "pdf") => void;
+};
+
+const PaperCard = (props: PaperCardProps) => {
+  const { title, abstract, user, slug, ipfsCid, onResultClick } = props;
   const [isAbstractExpanded, setIsAbstractExpanded] = useState(false);
 
   return (
     <Card className="border-none rounded-md shadow-md w-full">
       <CardHeader>
         <Text size={"xs"} className="hover:underline">
-          <a href={`/api/ipfs/${ipfsCid}`}>[view pdf]</a>
+          <a href={`/api/ipfs/${ipfsCid}`} onClick={() => onResultClick?.("pdf")}>
+            [view pdf]
+          </a>
         </Text>
         <CardTitle>
-          <Link href={`/paper/${slug}`}>{title}</Link>
+          <Link href={`/paper/${slug}`} onClick={() => onResultClick?.("paper")}>
+            {title}
+          </Link>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-1">
@@ -54,6 +62,7 @@ const PaperCard = (props: Paper) => {
             <Button variant={"link"} className="text-text-link px-1">
               <Link
                 href={`/paper/${slug}`}
+                onClick={() => onResultClick?.("paper")}
                 className="hover:underline text-sm"
               >
                 Read full paper

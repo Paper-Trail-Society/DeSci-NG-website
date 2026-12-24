@@ -1,0 +1,73 @@
+type SearchEvent =
+  | "search_submit"
+  | "search_filter"
+  | "search_results"
+  | "search_no_results"
+  | "search_result_click";
+
+type ResultTarget = "paper" | "pdf";
+type EventData = Record<string, number | ResultTarget>;
+
+declare global {
+  interface Window {
+    nubianBeforeSend?: (type: string, payload: unknown) => unknown;
+    umami?: { track: (name: SearchEvent, data: EventData) => Promise<unknown> };
+  }
+}
+
+const pendingKey = "nubian.pendingSearch";
+const pendingLifetime = 60_000;
+
+function track(name: SearchEvent, data: EventData) {
+  try {
+    if (window.nubianBeforeSend) {
+      void window.umami?.track(name, data).catch(() => {});
+    }
+  } catch {
+    // A blocked tracker must never interrupt navigation.
+  }
+}
+
+// The form reloads the document; category links navigate in place. Only carry
+// the action type and numeric filter IDs across that boundary, never the query.
+export function startSearch(filter?: { fieldId: number; categoryId: number | null }) {
+  if (!window.nubianBeforeSend || !window.umami) return;
+  const data: EventData = {};
+  if (filter) {
+    data.fieldId = filter.fieldId;
+    if (filter.categoryId !== null) data.categoryId = filter.categoryId;
+  }
+  try {
+    window.sessionStorage.setItem(pendingKey, JSON.stringify({ ...data, at: Date.now() }));
+  } catch {
+    // Without tab storage we can count the action, but not attribute an outcome.
+  }
+  track(filter ? "search_filter" : "search_submit", data);
+}
+
+export function recordSearchResults(total: number) {
+  if (!window.nubianBeforeSend || !window.umami) return;
+  const { pathname, search } = window.location;
+  if (pathname !== "/search") return;
+  const params = new URLSearchParams(search);
+  try {
+    const value = window.sessionStorage.getItem(pendingKey);
+    if (!value) return;
+    window.sessionStorage.removeItem(pendingKey);
+    const pending = JSON.parse(value);
+    const age = Date.now() - pending.at;
+    if (!Number.isFinite(age) || age < 0 || age > pendingLifetime) return;
+    if (params.get("page") && params.get("page") !== "1") return;
+    if ((params.get("fieldId") || "") !== String(pending.fieldId ?? "")) return;
+    if ((params.get("categoryId") || "") !== String(pending.categoryId ?? "")) return;
+    if (Boolean(params.get("q")?.trim()) !== (pending.fieldId === undefined)) return;
+  } catch {
+    return;
+  }
+  if (!Number.isSafeInteger(total) || total < 0) return;
+  track(total === 0 ? "search_no_results" : "search_results", { total });
+}
+
+export function recordResultClick(paperId: number, target: ResultTarget) {
+  track("search_result_click", { paperId, target });
+}
