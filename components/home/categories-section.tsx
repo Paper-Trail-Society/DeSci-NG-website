@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { Text } from "../ui/text";
-import { startSearch } from "@/lib/analytics/search";
+import { startSearch } from "@/lib/analytics/events";
 
 const categories = [
   {

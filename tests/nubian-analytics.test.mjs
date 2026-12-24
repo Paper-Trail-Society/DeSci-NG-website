@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { recordResultClick, recordSearchResults, startSearch } from "../lib/analytics/search.ts";
+import {
+  recordPaperPdfClick, recordResultClick, recordSearchResults, startSearch,
+} from "../lib/analytics/events.ts";
 
 const source = readFileSync(new URL("../public/nubian-analytics.js", import.meta.url), "utf8");
 const origin = "https://nubianresearch.com";
@@ -108,7 +110,7 @@ test("restrict monitoring to numeric vitals and redacted error categories", () =
   assert.doesNotMatch(JSON.stringify([performance, error]), /private/);
 });
 
-function searchBrowser(t) {
+function analyticsBrowser(t) {
   const [{ send }] = load();
   const events = [];
   const storage = new Map();
@@ -133,7 +135,7 @@ function searchBrowser(t) {
 }
 
 test("keyword result is counted once after hydration without storing or sending the query", t => {
-  const { events, storage, tracker } = searchBrowser(t);
+  const { events, storage, tracker } = analyticsBrowser(t);
   window.location = new URL("/search?q=previous", origin);
   startSearch();
   assert.doesNotMatch(JSON.stringify([...storage]), /previous/);
@@ -154,7 +156,7 @@ test("keyword result is counted once after hydration without storing or sending 
 });
 
 test("filter selections keep numeric context; page two and returning don't repeat results", t => {
-  const { events } = searchBrowser(t);
+  const { events } = analyticsBrowser(t);
   startSearch({ fieldId: 11, categoryId: 42 });
   window.location = new URL("/search?fieldId=11&categoryId=42", origin);
   recordSearchResults(30);
@@ -180,7 +182,7 @@ test("filter selections keep numeric context; page two and returning don't repea
 });
 
 test("browse, direct entry, mismatched filters and expired markers don't create outcomes", t => {
-  const { events, storage } = searchBrowser(t);
+  const { events, storage } = analyticsBrowser(t);
   window.location = new URL("/search", origin);
   recordSearchResults(0);
   recordResultClick(23, "paper");
@@ -197,17 +199,57 @@ test("browse, direct entry, mismatched filters and expired markers don't create 
   assert.deepEqual(events.map(e => e.name), ["search_filter", "search_submit"]);
 });
 
+test("paper PDF clicks are distinct from search links and limited to published papers", t => {
+  const { events, storage } = analyticsBrowser(t);
+  window.location = new URL("/search?q=secret", origin);
+  recordResultClick(23, "pdf");
+  window.location = new URL("/paper/example-23", origin);
+  recordPaperPdfClick({ id: 23, status: "pending" });
+  recordPaperPdfClick({ id: 23, status: "rejected" });
+  assert.equal(events.length, 1);
+  recordPaperPdfClick({ id: 23, status: "published", ipfsCid: "secret" });
+  assert.deepEqual(events.map(e => e.name), ["search_result_click", "paper_pdf_click"]);
+  assert.equal(events[0].data.target, "pdf");
+  assert.equal(events[1].data.paperId, 23);
+  assert.equal(storage.size, 0);
+  assert.doesNotMatch(JSON.stringify(events), /secret/);
+});
+
+test("PDF event only allows a numeric paper ID on a paper page", () => {
+  const [{ send }] = load();
+  const input = {
+    name: "paper_pdf_click", url: "/paper/example-23?q=secret", title: "secret",
+    referrer: "/search?q=secret", data: { paperId: 23, userId: "secret", ipfsCid: "secret" },
+  };
+  const event = send("event", input);
+  assert.deepEqual({ ...event.data }, { paperId: 23 });
+  assert.doesNotMatch(JSON.stringify(event), /secret/);
+  for (const url of ["/", "/profile/abc", "/search?q=test", "/paper/23/edit", "/api/ipfs/abc"]) {
+    assert.equal(send("event", { ...input, url }), false);
+  }
+  for (const paperId of [0, -1, 1.5, "23", null, undefined, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(send("event", { ...input, data: { paperId } }), false);
+  }
+});
+
 test("blocked tracking or storage never prevents the action", t => {
-  const { events, storage, tracker } = searchBrowser(t);
+  const { events, storage, tracker } = analyticsBrowser(t);
+  const paper = { id: 1, status: "published" };
+  window.location = new URL("/paper/example", origin);
   window.nubianBeforeSend = undefined;
   startSearch();
   recordResultClick(1, "pdf");
+  recordPaperPdfClick(paper);
   assert.equal(storage.size, 0);
   assert.equal(events.length, 0);
   window.nubianBeforeSend = load()[0].send;
   window.umami = undefined;
+  recordPaperPdfClick(paper);
   startSearch();
   assert.equal(storage.size, 0);
+  window.umami = { track() { throw new Error("blocked"); } };
+  recordPaperPdfClick(paper);
+  window.location = new URL(origin);
   window.umami = tracker;
   Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } });
   startSearch();

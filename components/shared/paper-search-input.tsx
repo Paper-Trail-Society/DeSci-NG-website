@@ -4,7 +4,7 @@ import { SearchIcon } from "lucide-react";
 import React, { FormEvent } from "react";
 import { Input } from "../ui/input";
 import { cn } from "@/lib/utils/css";
-import { startSearch } from "@/lib/analytics/search";
+import { startSearch } from "@/lib/analytics/events";
 
 const PaperSearchInput = ({
   className,
