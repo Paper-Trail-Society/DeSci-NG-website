@@ -98,16 +98,12 @@ const Page = async ({ params }: { params: Promise<{ id: string }> }) => {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <div>
-        <div className="items-center justify-items-center py-10 w-full">
-          <section className="flex flex-col gap-14 items-center pt-10 w-full">
-            <div className="space-y-4 lg:w-3/5 md:w-4/5 w-full px-8">
-              <PaperSearchInput className="w-full" />
-            </div>
-
-            <ViewPaperContent paperId={id} />
-          </section>
-        </div>
+      <div className="mx-auto flex w-full flex-col gap-7 pt-4 pb-10 md:w-4/5 md:gap-14 md:px-6 md:pt-20 lg:w-3/5">
+        <PaperSearchInput
+          className="w-full"
+          placeholder="Search by topic, author or institution"
+        />
+        <ViewPaperContent paperId={id} />
       </div>
     </HydrationBoundary>
   );
