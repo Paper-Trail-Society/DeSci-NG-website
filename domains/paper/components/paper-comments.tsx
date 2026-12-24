@@ -219,7 +219,7 @@ const PaperComments = ({ paperId }: CommentSectionProps) => {
     <section className="relative mt-8 w-full">
       {/* Header + Sort */}
       <div className="mb-4 flex items-center justify-between">
-        <Text as="h2" size={"sm"} weight={"bold"} className="text-accent-text font-nexa flex items-center gap-x-1.5 uppercase">
+        <Text as="h2" size="md" weight="semibold" className="flex items-center gap-x-1.5">
           <MessageCircleIcon className="size-4.5" />
           Comments
         </Text>
