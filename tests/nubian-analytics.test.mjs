@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
-  recordPaperPdfClick, recordResultClick, recordSearchResults, startSearch,
+  recordAuthorProfileClick, recordPaperPdfClick, recordResultClick, recordSearchResults, startSearch,
 } from "../lib/analytics/events.ts";
 
 const source = readFileSync(new URL("../public/nubian-analytics.js", import.meta.url), "utf8");
@@ -215,22 +215,40 @@ test("paper PDF clicks are distinct from search links and limited to published p
   assert.doesNotMatch(JSON.stringify(events), /secret/);
 });
 
-test("PDF event only allows a numeric paper ID on a paper page", () => {
-  const [{ send }] = load();
-  const input = {
-    name: "paper_pdf_click", url: "/paper/example-23?q=secret", title: "secret",
-    referrer: "/search?q=secret", data: { paperId: 23, userId: "secret", ipfsCid: "secret" },
-  };
-  const event = send("event", input);
-  assert.deepEqual({ ...event.data }, { paperId: 23 });
-  assert.doesNotMatch(JSON.stringify(event), /secret/);
-  for (const url of ["/", "/profile/abc", "/search?q=test", "/paper/23/edit", "/api/ipfs/abc"]) {
-    assert.equal(send("event", { ...input, url }), false);
-  }
-  for (const paperId of [0, -1, 1.5, "23", null, undefined, Number.MAX_SAFE_INTEGER + 1]) {
-    assert.equal(send("event", { ...input, data: { paperId } }), false);
-  }
+test("byline clicks only report the published paper, not the linked profile", t => {
+  const { events, storage } = analyticsBrowser(t);
+  window.location = new URL("/paper/example-23", origin);
+  recordAuthorProfileClick({ id: 23, status: "pending" });
+  recordAuthorProfileClick({ id: 23, status: "rejected" });
+  assert.equal(events.length, 0);
+  recordAuthorProfileClick({
+    id: 23, status: "published",
+    user: { id: "secret", name: "secret", email: "secret@example.org" },
+  });
+  assert.deepEqual(events.map(e => e.name), ["author_profile_click"]);
+  assert.deepEqual({ ...events[0].data }, { paperId: 23 });
+  assert.doesNotMatch(JSON.stringify(events), /secret/);
+  assert.equal(storage.size, 0);
 });
+
+for (const name of ["paper_pdf_click", "author_profile_click"]) {
+  test(`${name} only allows a numeric paper ID on a paper page`, () => {
+    const [{ send }] = load();
+    const input = {
+      name, url: "/paper/example-23?q=secret", title: "secret",
+      referrer: "/profile/secret", data: { paperId: 23, userId: "secret", ipfsCid: "secret" },
+    };
+    const event = send("event", input);
+    assert.deepEqual({ ...event.data }, { paperId: 23 });
+    assert.doesNotMatch(JSON.stringify(event), /secret/);
+    for (const url of ["/", "/profile/abc", "/search?q=test", "/paper/23/edit", "/api/ipfs/abc"]) {
+      assert.equal(send("event", { ...input, url }), false);
+    }
+    for (const paperId of [0, -1, 1.5, "23", null, undefined, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.equal(send("event", { ...input, data: { paperId } }), false);
+    }
+  });
+}
 
 test("blocked tracking or storage never prevents the action", t => {
   const { events, storage, tracker } = analyticsBrowser(t);
@@ -240,15 +258,18 @@ test("blocked tracking or storage never prevents the action", t => {
   startSearch();
   recordResultClick(1, "pdf");
   recordPaperPdfClick(paper);
+  recordAuthorProfileClick(paper);
   assert.equal(storage.size, 0);
   assert.equal(events.length, 0);
   window.nubianBeforeSend = load()[0].send;
   window.umami = undefined;
   recordPaperPdfClick(paper);
+  recordAuthorProfileClick(paper);
   startSearch();
   assert.equal(storage.size, 0);
   window.umami = { track() { throw new Error("blocked"); } };
   recordPaperPdfClick(paper);
+  recordAuthorProfileClick(paper);
   window.location = new URL(origin);
   window.umami = tracker;
   Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } });

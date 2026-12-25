@@ -62,7 +62,7 @@
   // form, API response or tracker payload through to Umami.
   function eventData(name, data, page) {
     const { pathname, searchParams } = page;
-    if (name === "paper_pdf_click") {
+    if (name === "paper_pdf_click" || name === "author_profile_click") {
       if (!pathname.startsWith("/paper/")) return false;
       if (!Number.isSafeInteger(data?.paperId) || data.paperId < 1) return false;
       return { paperId: data.paperId };
