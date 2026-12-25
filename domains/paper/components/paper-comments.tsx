@@ -15,6 +15,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { recordCommentPosted } from "@/lib/analytics/events";
 import { cn } from "@/lib/utils/css";
 import { Text } from "@/components/ui/text";
 import { useGetMe } from "@/domains/auth/hooks/use-user";
@@ -28,12 +29,11 @@ import usePaperComments, {
 import AuthRequiredDialog from "@/domains/auth/components/auth-required-dialog";
 import useUpdatePaperComment from "../hooks/use-update-paper-comment";
 import useDeletePaperComment from "../hooks/use-delete-paper-comment";
+import type { Paper } from "../types";
 
-type CommentSectionProps = {
-  paperId: number;
-};
+type CommentSectionProps = Pick<Paper, "id" | "status">;
 
-const PaperComments = ({ paperId }: CommentSectionProps) => {
+const PaperComments = ({ id: paperId, status }: CommentSectionProps) => {
   const { data: user, isPending: isFetchingUser } = useGetMe();
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
   const [currentSort, setCurrentSort] = useState<CommentSortDir>('desc');
@@ -99,6 +99,7 @@ const PaperComments = ({ paperId }: CommentSectionProps) => {
       },
       {
         onSuccess: () => {
+          recordCommentPosted({ id: paperId, status });
           toast.success('Comment posted successfully!', { id: 'add-comment' });
         },
         onError: (err: any) => {
@@ -130,6 +131,7 @@ const PaperComments = ({ paperId }: CommentSectionProps) => {
         },
         {
           onSuccess: () => {
+            recordCommentPosted({ id: paperId, status });
             toast.success('Reply posted!', { id: 'add-reply' });
             resolve();
           },

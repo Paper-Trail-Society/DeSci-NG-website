@@ -180,7 +180,7 @@ const ViewPaperContent = ({ paperId }: { paperId: string }) => {
         )}
       </section>
 
-      <PaperComments paperId={paper.id} />
+      <PaperComments id={paper.id} status={paper.status} />
     </article>
   );
 };

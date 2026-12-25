@@ -1,7 +1,11 @@
 import type { Paper } from "@/domains/paper/types";
 import type { AbstractProgress } from "./abstract";
 
+type FormEventName = "signup_completed" | "upload_started" | "upload_completed" | "upload_failed";
+
 type AnalyticsEvent =
+  | FormEventName
+  | "comment_posted"
   | "search_submit"
   | "search_filter"
   | "search_results"
@@ -31,8 +35,16 @@ function track(name: AnalyticsEvent, data: EventData) {
       void window.umami?.track(name, data).catch(() => {});
     }
   } catch {
-    // A blocked tracker must never interrupt navigation.
+    // A blocked tracker must never interrupt the user's action.
   }
+}
+
+export function recordFormEvent(name: FormEventName) {
+  track(name, {});
+}
+
+export function recordCommentPosted({ id, status }: Pick<Paper, "id" | "status">) {
+  if (status === "published") track("comment_posted", { paperId: id });
 }
 
 // The form reloads the document; category links navigate in place. Only carry

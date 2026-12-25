@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
-  recordAbstractProgress, recordAuthorProfileClick, recordPaperPdfClick, recordResultClick,
-  recordSearchResults, startSearch,
+  recordAbstractProgress, recordAuthorProfileClick, recordCommentPosted, recordFormEvent,
+  recordPaperPdfClick, recordResultClick, recordSearchResults, startSearch,
 } from "../lib/analytics/events.ts";
 
 const source = readFileSync(new URL("../public/nubian-analytics.js", import.meta.url), "utf8");
@@ -135,6 +135,54 @@ function analyticsBrowser(t) {
   return { events, storage, tracker };
 }
 
+test("signup and upload attempts report only event names without storing form data", t => {
+  const { events, storage } = analyticsBrowser(t);
+  window.location = new URL("/signup?email=secret", origin);
+  recordFormEvent("signup_completed");
+  window.location = new URL("/upload-paper?title=secret", origin);
+  recordFormEvent("upload_started");
+  recordFormEvent("upload_failed");
+  recordFormEvent("upload_started");
+  recordFormEvent("upload_completed");
+  assert.deepEqual(events.map(e => e.name), [
+    "signup_completed", "upload_started", "upload_failed", "upload_started", "upload_completed",
+  ]);
+  for (const event of events) assert.deepEqual({ ...event.data }, {});
+  assert.doesNotMatch(JSON.stringify(events), /secret/);
+  assert.equal(storage.size, 0);
+});
+
+test("form events discard unexpected properties and only pass on their own route", () => {
+  const [{ send }] = load();
+  for (const name of ["signup_completed", "upload_started", "upload_completed", "upload_failed"]) {
+    const route = name === "signup_completed" ? "/signup" : "/upload-paper";
+    const input = {
+      name, title: "secret", id: "secret", referrer: "/login?token=secret",
+      data: { email: "secret", file: "secret", error: "secret", paperId: 12, userId: "secret" },
+    };
+    const event = send("event", { ...input, url: route + "?token=secret" });
+    assert.equal(event.url, origin + route);
+    assert.deepEqual({ ...event.data }, {});
+    assert.doesNotMatch(JSON.stringify(event), /secret/);
+    for (const url of ["/", "/signup", "/login", "/upload-paper", "/paper/12", "/search?q=test"]) {
+      if (url !== route) assert.equal(send("event", { ...input, url }), false);
+    }
+  }
+});
+
+test("comment events only identify published papers", t => {
+  const { events, storage } = analyticsBrowser(t);
+  window.location = new URL("/paper/example-23", origin);
+  recordCommentPosted({ id: 23, status: "pending" });
+  recordCommentPosted({ id: 23, status: "rejected" });
+  recordCommentPosted({ id: 23, status: "published", body: "secret", authorId: "secret" });
+  assert.deepEqual(events.map(e => [e.name, { ...e.data }]), [
+    ["comment_posted", { paperId: 23 }],
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /secret/);
+  assert.equal(storage.size, 0);
+});
+
 test("keyword result is counted once after hydration without storing or sending the query", t => {
   const { events, storage, tracker } = analyticsBrowser(t);
   window.location = new URL("/search?q=previous", origin);
@@ -232,7 +280,7 @@ test("byline clicks only report the published paper, not the linked profile", t 
   assert.equal(storage.size, 0);
 });
 
-for (const name of ["paper_pdf_click", "author_profile_click", "abstract_engaged", "abstract_depth"]) {
+for (const name of ["paper_pdf_click", "author_profile_click", "comment_posted", "abstract_engaged", "abstract_depth"]) {
   test(`${name} only allows a numeric paper ID on a paper page`, () => {
     const [{ send }] = load();
     const input = {
@@ -279,6 +327,8 @@ test("blocked tracking or storage never prevents the action", t => {
   const paper = { id: 1, status: "published" };
   window.location = new URL("/paper/example", origin);
   window.nubianBeforeSend = undefined;
+  recordCommentPosted(paper);
+  recordFormEvent("signup_completed");
   startSearch();
   recordResultClick(1, "pdf");
   recordPaperPdfClick(paper);
@@ -287,11 +337,16 @@ test("blocked tracking or storage never prevents the action", t => {
   assert.equal(events.length, 0);
   window.nubianBeforeSend = load()[0].send;
   window.umami = undefined;
+  recordCommentPosted(paper);
+  recordFormEvent("upload_started");
   recordPaperPdfClick(paper);
   recordAuthorProfileClick(paper);
   startSearch();
   assert.equal(storage.size, 0);
   window.umami = { track() { throw new Error("blocked"); } };
+  recordCommentPosted(paper);
+  recordFormEvent("upload_failed");
+  recordFormEvent("upload_completed");
   recordPaperPdfClick(paper);
   recordAuthorProfileClick(paper);
   window.location = new URL(origin);
