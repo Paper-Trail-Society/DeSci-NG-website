@@ -93,6 +93,7 @@ type UploadProgressStep = {
 
 type SectionCardProps = {
   title: string;
+  status?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
 };
@@ -105,12 +106,15 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function SectionCard({ title, description, children }: SectionCardProps) {
+function SectionCard({ title, status, description, children }: SectionCardProps) {
   return (
     <Card className="border-[#f0d8d8] bg-white shadow-[0_18px_48px_-34px_rgba(181,34,33,0.32)]">
       <CardHeader className="space-y-3 pb-4">
         <div className="space-y-1">
-          <CardTitle className="text-base text-text">{title}</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base text-text">{title}</CardTitle>
+            {status}
+          </div>
           {description ? (
             <CardDescription className="text-[13px] leading-6 text-text-muted">
               {description}
@@ -133,8 +137,9 @@ function UploadSectionStatus({
 }) {
   return (
     <div
+      role="status"
       className={cn(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium",
+        "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
         isComplete
           ? "bg-[#edf8f1] text-[#166534]"
           : "bg-[#fff5f5] text-text-muted",
@@ -661,12 +666,19 @@ function UploadPaperContent() {
 
                 <SectionCard
                   title="Keywords"
+                  status={
+                    <UploadSectionStatus
+                      isComplete={selectedKeywords.length > 0}
+                      label={
+                        selectedKeywords.length > 0
+                          ? `${selectedKeywords.length} selected`
+                          : "Required"
+                      }
+                    />
+                  }
                   description={`Keywords help your research appear in search results and related paper recommendations. Maximum ${MAX_KEYWORD_LENGTH} characters per new keyword.`}
                 >
                   <div className="space-y-2">
-                    <Label className="text-sm font-bold text-text md:text-lg">
-                      {/* Keywords that describe your research */}
-                    </Label>
                     {overlongKeyword && (
                       <Text role="alert" className="text-xs text-rose-600">
                         Each keyword must be {MAX_KEYWORD_LENGTH} characters or
@@ -696,20 +708,9 @@ function UploadPaperContent() {
                       className="rounded-md bg-white px-2 text-text-dim placeholder:text-xs"
                     />
 
-                    <div className="flex items-center justify-between gap-3">
-                      <Text size="xs" className="text-text-muted">
-                        Add a few specific terms. Separate multiple keywords
-                        with commas or semicolons.
-                      </Text>
-                      <UploadSectionStatus
-                        isComplete={selectedKeywords.length > 0}
-                        label={
-                          selectedKeywords.length > 0
-                            ? `${selectedKeywords.length} selected`
-                            : "Required"
-                        }
-                      />
-                    </div>
+                    <Text size="xs" className="text-text-muted">
+                      Separate keywords with commas or semicolons.
+                    </Text>
                     {form.formState.isSubmitted &&
                       selectedKeywords.length === 0 && (
                         <Text className="text-xs text-rose-600">
