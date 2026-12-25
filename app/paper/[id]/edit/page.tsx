@@ -95,16 +95,20 @@ type EditProgressStep = {
 
 type SectionCardProps = {
   title: string;
+  status?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
 };
 
-function SectionCard({ title, description, children }: SectionCardProps) {
+function SectionCard({ title, status, description, children }: SectionCardProps) {
   return (
     <Card className="border-[#f0d8d8] bg-white shadow-[0_18px_48px_-34px_rgba(181,34,33,0.32)]">
       <CardHeader className="space-y-3 pb-4">
         <div className="space-y-1">
-          <CardTitle className="text-base text-text">{title}</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base text-text">{title}</CardTitle>
+            {status}
+          </div>
           {description ? (
             <CardDescription className="text-sm leading-6 text-text-muted">
               {description}
@@ -127,8 +131,9 @@ function StatusPill({
 }) {
   return (
     <div
+      role="status"
       className={cn(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium",
+        "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
         isComplete
           ? "bg-[#edf8f1] text-[#166534]"
           : "bg-[#fff5f5] text-text-muted",
@@ -723,6 +728,16 @@ function EditPaper() {
 
                 <SectionCard
                   title="Keywords"
+                  status={
+                    <StatusPill
+                      isComplete={selectedKeywords.length > 0}
+                      label={
+                        selectedKeywords.length > 0
+                          ? `${selectedKeywords.length} selected`
+                          : "Required"
+                      }
+                    />
+                  }
                   description={`Update the terms that help people discover this paper. Maximum ${MAX_KEYWORD_LENGTH} characters per new keyword.`}
                 >
                   <div className="space-y-2">
@@ -777,21 +792,9 @@ function EditPaper() {
                       className="rounded-md bg-white px-2 text-text-dim placeholder:text-xs"
                     />
 
-                    <div className="flex items-center justify-between gap-3">
-                      <Text size="xs" className="text-text-muted">
-                        Keep the most relevant discovery terms attached to this
-                        paper. Separate multiple keywords with commas or
-                        semicolons.
-                      </Text>
-                      <StatusPill
-                        isComplete={selectedKeywords.length > 0}
-                        label={
-                          selectedKeywords.length > 0
-                            ? `${selectedKeywords.length} selected`
-                            : "Required"
-                        }
-                      />
-                    </div>
+                    <Text size="xs" className="text-text-muted">
+                      Separate keywords with commas or semicolons.
+                    </Text>
 
                     {form.formState.isSubmitted &&
                     selectedKeywords.length === 0 ? (
