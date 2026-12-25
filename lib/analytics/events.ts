@@ -6,7 +6,8 @@ type AnalyticsEvent =
   | "search_results"
   | "search_no_results"
   | "search_result_click"
-  | "paper_pdf_click";
+  | "paper_pdf_click"
+  | "author_profile_click";
 
 type ResultTarget = "paper" | "pdf";
 type EventData = Record<string, number | ResultTarget>;
@@ -77,4 +78,8 @@ export function recordResultClick(paperId: number, target: ResultTarget) {
 
 export function recordPaperPdfClick({ id, status }: Pick<Paper, "id" | "status">) {
   if (status === "published") track("paper_pdf_click", { paperId: id });
+}
+
+export function recordAuthorProfileClick({ id, status }: Pick<Paper, "id" | "status">) {
+  if (status === "published") track("author_profile_click", { paperId: id });
 }

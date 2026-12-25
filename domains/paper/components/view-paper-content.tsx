@@ -5,17 +5,18 @@ import useGetPaper from "../hooks/use-get-paper";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { recordPaperPdfClick } from "@/lib/analytics/events";
+import { recordAuthorProfileClick, recordPaperPdfClick } from "@/lib/analytics/events";
 import { useAuthContext } from "@/lib/contexts/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import PaperComments from "./paper-comments";
 import type { Paper } from "../types";
 
 const PaperByline = ({
+  id,
   user: author,
   status,
   createdAt,
-}: Pick<Paper, "user" | "status" | "createdAt">) => (
+}: Pick<Paper, "id" | "user" | "status" | "createdAt">) => (
   <div className="flex min-w-0 items-center gap-2">
     <Avatar size="sm" className="hidden sm:flex">
       <AvatarFallback className="text-xs h-6 w-6 rounded-full font-medium uppercase text-foreground/80">
@@ -25,6 +26,7 @@ const PaperByline = ({
     <div className="min-w-0 text-muted-foreground">
       <Link
         href={`/profile/${author.id}`}
+        onClick={() => recordAuthorProfileClick({ id, status })}
         className="block break-words text-sm underline underline-offset-4"
       >
         {author.name}
@@ -62,7 +64,7 @@ const PaperHeader = ({ paper }: { paper: Paper }) => {
         )}
       </div>
 
-      <PaperByline user={author} createdAt={createdAt} status={status} />
+      <PaperByline id={id} user={author} createdAt={createdAt} status={status} />
       <PaperKeywords keywords={paper.keywords} />
     </header>
   );
