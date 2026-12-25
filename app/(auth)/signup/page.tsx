@@ -15,6 +15,7 @@ import { useSignUp } from "@/domains/auth/hooks";
 import { SignupFormData, signupSchema } from "@/domains/auth/schemas";
 import useGetInstitutions from "@/domains/institutions/hooks/use-get-institutions";
 import { Keyword } from "@/domains/paper/types";
+import { recordFormEvent } from "@/lib/analytics/events";
 import { useRedirectIfAuthenticated } from "@/lib/hooks/use-auth-guard";
 import { $http } from "@/lib/http";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -80,6 +81,7 @@ function SignupContent() {
 
   const signUpMutation = useSignUp({
     onSuccess: () => {
+      recordFormEvent("signup_completed");
       setSignupEmail(form.getValues("email"));
       setSuccess(true);
     },

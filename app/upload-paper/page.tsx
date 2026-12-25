@@ -53,6 +53,7 @@ import {
 } from "@/domains/paper/constants";
 import useUploadPaper from "@/domains/paper/hooks/use-upload-paper";
 import { Keyword } from "@/domains/paper/types";
+import { recordFormEvent } from "@/lib/analytics/events";
 import { $http } from "@/lib/http";
 import { cn } from "@/lib/utils/css";
 
@@ -381,8 +382,10 @@ function UploadPaperContent() {
       file: selectedFile,
     };
 
+    recordFormEvent("upload_started");
     uploadPaper(payload, {
       onSuccess: (res) => {
+        recordFormEvent("upload_completed");
         form.reset();
         if (fileUploadComponentRef.current) {
           fileUploadComponentRef.current.value = "";
@@ -394,6 +397,7 @@ function UploadPaperContent() {
         router.push(`/paper/${res.data.slug}`);
       },
       onError: (err) => {
+        recordFormEvent("upload_failed");
         console.error(err);
         if (isAxiosError(err)) {
           toast.error(`Paper upload failed. ${String(err.response?.data)}`);
