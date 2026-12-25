@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
-  recordAuthorProfileClick, recordPaperPdfClick, recordResultClick, recordSearchResults, startSearch,
+  recordAbstractProgress, recordAuthorProfileClick, recordPaperPdfClick, recordResultClick,
+  recordSearchResults, startSearch,
 } from "../lib/analytics/events.ts";
 
 const source = readFileSync(new URL("../public/nubian-analytics.js", import.meta.url), "utf8");
@@ -231,24 +232,47 @@ test("byline clicks only report the published paper, not the linked profile", t 
   assert.equal(storage.size, 0);
 });
 
-for (const name of ["paper_pdf_click", "author_profile_click"]) {
+for (const name of ["paper_pdf_click", "author_profile_click", "abstract_engaged", "abstract_depth"]) {
   test(`${name} only allows a numeric paper ID on a paper page`, () => {
     const [{ send }] = load();
     const input = {
       name, url: "/paper/example-23?q=secret", title: "secret",
-      referrer: "/profile/secret", data: { paperId: 23, userId: "secret", ipfsCid: "secret" },
+      referrer: "/profile/secret", data: { paperId: 23, depth: 50, userId: "secret", ipfsCid: "secret" },
     };
     const event = send("event", input);
-    assert.deepEqual({ ...event.data }, { paperId: 23 });
+    const expected = name === "abstract_depth" ? { paperId: 23, depth: 50 } : { paperId: 23 };
+    assert.deepEqual({ ...event.data }, expected);
     assert.doesNotMatch(JSON.stringify(event), /secret/);
     for (const url of ["/", "/profile/abc", "/search?q=test", "/paper/23/edit", "/api/ipfs/abc"]) {
       assert.equal(send("event", { ...input, url }), false);
     }
     for (const paperId of [0, -1, 1.5, "23", null, undefined, Number.MAX_SAFE_INTEGER + 1]) {
-      assert.equal(send("event", { ...input, data: { paperId } }), false);
+      assert.equal(send("event", { ...input, data: { ...input.data, paperId } }), false);
     }
   });
 }
+
+test("abstract events require a published paper and only allow fixed milestones", t => {
+  const { events, storage } = analyticsBrowser(t);
+  window.location = new URL("/paper/23?token=secret", origin);
+  const paper = { id: 23, status: "published", abstract: "secret" };
+  for (const status of ["pending", "rejected"]) {
+    recordAbstractProgress({ ...paper, status }, 25);
+    recordAbstractProgress({ ...paper, status }, "engaged");
+  }
+  for (const depth of [undefined, null, "50", 0, -1, 100, 12.5, NaN, "secret"]) {
+    recordAbstractProgress(paper, depth);
+  }
+  assert.equal(events.length, 0);
+  recordAbstractProgress(paper, 90);
+  recordAbstractProgress(paper, "engaged");
+  assert.deepEqual(events.map(e => [e.name, { ...e.data }]), [
+    ["abstract_depth", { paperId: 23, depth: 90 }],
+    ["abstract_engaged", { paperId: 23 }],
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /secret/);
+  assert.equal(storage.size, 0);
+});
 
 test("blocked tracking or storage never prevents the action", t => {
   const { events, storage, tracker } = analyticsBrowser(t);

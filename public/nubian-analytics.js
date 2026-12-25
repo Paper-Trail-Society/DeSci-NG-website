@@ -62,9 +62,14 @@
   // form, API response or tracker payload through to Umami.
   function eventData(name, data, page) {
     const { pathname, searchParams } = page;
-    if (name === "paper_pdf_click" || name === "author_profile_click") {
+    if (name === "paper_pdf_click" || name === "author_profile_click" ||
+        name === "abstract_depth" || name === "abstract_engaged") {
       if (!pathname.startsWith("/paper/")) return false;
       if (!Number.isSafeInteger(data?.paperId) || data.paperId < 1) return false;
+      if (name === "abstract_depth") {
+        if (![25, 50, 75, 90].includes(data.depth)) return false;
+        return { paperId: data.paperId, depth: data.depth };
+      }
       return { paperId: data.paperId };
     }
     if (name === "search_submit") {
