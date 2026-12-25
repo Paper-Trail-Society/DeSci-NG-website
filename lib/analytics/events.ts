@@ -1,4 +1,5 @@
 import type { Paper } from "@/domains/paper/types";
+import type { AbstractProgress } from "./abstract";
 
 type AnalyticsEvent =
   | "search_submit"
@@ -7,6 +8,8 @@ type AnalyticsEvent =
   | "search_no_results"
   | "search_result_click"
   | "paper_pdf_click"
+  | "abstract_depth"
+  | "abstract_engaged"
   | "author_profile_click";
 
 type ResultTarget = "paper" | "pdf";
@@ -78,6 +81,18 @@ export function recordResultClick(paperId: number, target: ResultTarget) {
 
 export function recordPaperPdfClick({ id, status }: Pick<Paper, "id" | "status">) {
   if (status === "published") track("paper_pdf_click", { paperId: id });
+}
+
+export function recordAbstractProgress(
+  { id, status }: Pick<Paper, "id" | "status">,
+  progress: AbstractProgress,
+) {
+  if (status !== "published") return;
+  if (progress === "engaged") {
+    track("abstract_engaged", { paperId: id });
+  } else {
+    track("abstract_depth", { paperId: id, depth: progress });
+  }
 }
 
 export function recordAuthorProfileClick({ id, status }: Pick<Paper, "id" | "status">) {

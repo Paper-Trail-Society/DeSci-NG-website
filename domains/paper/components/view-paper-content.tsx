@@ -1,11 +1,17 @@
 "use client";
 import { Text } from "@/components/ui/text";
 import { FileTextIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 import useGetPaper from "../hooks/use-get-paper";
 import Link from "next/link";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { recordAuthorProfileClick, recordPaperPdfClick } from "@/lib/analytics/events";
+import { observeAbstract } from "@/lib/analytics/abstract";
+import {
+  recordAbstractProgress,
+  recordAuthorProfileClick,
+  recordPaperPdfClick,
+} from "@/lib/analytics/events";
 import { useAuthContext } from "@/lib/contexts/auth-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import PaperComments from "./paper-comments";
@@ -90,6 +96,26 @@ const PaperKeywords = ({ keywords }: Pick<Paper, "keywords">) => {
   );
 };
 
+const AbstractText = ({ id, status, abstract }: Pick<Paper, "id" | "status" | "abstract">) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const hasText = Boolean(abstract?.trim());
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !hasText || status !== "published") return;
+
+    return observeAbstract(element, progress => recordAbstractProgress({ id, status }, progress));
+  }, [id, status, hasText]);
+
+  return (
+    <div ref={ref}>
+      <Text as="p" size="sm" className="leading-relaxed text-foreground/90">
+        {abstract}
+      </Text>
+    </div>
+  );
+};
+
 const PaperAbstract = ({ paper }: { paper: Paper }) => (
   <section className="border-t pt-1.5">
     <div className="flex min-h-11 items-center justify-between gap-3">
@@ -113,9 +139,7 @@ const PaperAbstract = ({ paper }: { paper: Paper }) => (
         </Button>
       )}
     </div>
-    <Text as="p" size="sm" className="leading-relaxed text-foreground/90">
-      {paper.abstract}
-    </Text>
+    <AbstractText id={paper.id} status={paper.status} abstract={paper.abstract} />
   </section>
 );
 
