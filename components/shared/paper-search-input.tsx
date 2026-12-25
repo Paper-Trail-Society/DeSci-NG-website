@@ -22,7 +22,7 @@ const PaperSearchInput = ({
   const onSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
-    const searchQuery = String(new FormData(form).get("search") ?? "").trim();
+    const searchQuery = String(new FormData(form).get("q") ?? "").trim();
     const params = new URLSearchParams();
     if (searchQuery) {
       params.set("q", searchQuery);
@@ -34,13 +34,13 @@ const PaperSearchInput = ({
 
   return (
     <div className={cn("relative", className)}>
-      <form onSubmit={onSearch}>
+      <form action="/search" method="get" onSubmit={onSearch}>
         <Input
           type="text"
           aria-label="Search papers"
           placeholder={placeholder}
           className="md:p-6 py-6 px-4 bg-[#F3E7E780] placeholder:text-xs"
-          name="search"
+          name="q"
           defaultValue={defaultValue}
         />
 
