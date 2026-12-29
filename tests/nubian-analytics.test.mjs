@@ -11,8 +11,17 @@ const source = readFileSync(new URL("../public/nubian-analytics.js", import.meta
 const origin = "https://nubianresearch.com";
 
 // Exercise the exact file served to browsers without downloading or sending anything.
-function load(host = origin, getItem = () => null) {
-  const window = { location: { origin: host }, localStorage: { getItem } };
+function browser(host = origin, getItem = () => null, path = "/") {
+  const storage = new Map();
+  const window = Object.assign(new EventTarget(), {
+    location: new URL(path, host),
+    localStorage: { getItem },
+    sessionStorage: {
+      getItem: key => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    },
+  });
   const scripts = [];
   const document = {
     createElement: () => ({ dataset: {} }),
@@ -24,8 +33,12 @@ function load(host = origin, getItem = () => null) {
       },
     },
   };
-  runInNewContext(source, { window, document, URL });
-  return scripts;
+  runInNewContext(source, { window, document, URL, Event });
+  return { window, scripts, storage };
+}
+
+function load(host, getItem) {
+  return browser(host, getItem).scripts;
 }
 
 test("local builds, previews and noncanonical hosts never load Umami", () => {
@@ -40,6 +53,69 @@ test("local builds, previews and noncanonical hosts never load Umami", () => {
 test("production respects the staff opt-out and fails closed if storage is blocked", () => {
   assert.equal(load(origin, key => key === "umami.disabled" ? "1" : null).length, 0);
   assert.equal(load(origin, () => { throw new Error("blocked"); }).length, 0);
+});
+
+test("preferences never load or report, including during client navigation", () => {
+  for (const path of ["/analytics-preferences", "/analytics-preferences/?test=1"]) {
+    const { window, scripts } = browser(origin, undefined, path);
+    const navigate = path => {
+      window.location = new URL(path, origin);
+      window.dispatchEvent(new Event("nubian:route-change"));
+    };
+    window.dispatchEvent(new Event("pageshow"));
+    assert.equal(scripts.length, 0);
+    navigate("/");
+    assert.equal(scripts.length, 1);
+    const [{ send }] = scripts;
+    assert.ok(send("event", { url: "/" }));
+    navigate(path);
+    for (const type of ["event", "performance", "error"]) {
+      assert.equal(send(type, { url: path }), false);
+      assert.equal(send(type, { url: "/" }), false);
+    }
+    navigate("/search");
+    assert.equal(scripts.length, 1);
+    assert.equal(send("event", { url: path }), false);
+    assert.equal(send("event", { url: "/search", referrer: path }).referrer, "");
+  }
+});
+
+test("open tabs follow opt-outs, storage failures and re-inclusion without duplicate scripts", () => {
+  let disabled = "true";
+  const { window, scripts } = browser(origin, () => disabled);
+  const changed = key => window.dispatchEvent(Object.assign(new Event("storage"), { key }));
+  let ready = 0;
+  window.addEventListener("nubian:analytics-ready", () => ready++);
+  assert.equal(scripts.length, 0);
+  disabled = null;
+  changed("other");
+  assert.equal(scripts.length, 0);
+  changed("umami.disabled");
+  const [{ script, send }] = scripts;
+  disabled = "1";
+  for (const type of ["event", "performance", "error"]) {
+    assert.equal(send(type, { url: "/" }), false);
+  }
+  changed("umami.disabled");
+  window.umami = {};
+  script.onload();
+  assert.equal(ready, 0);
+  disabled = null;
+  changed(null);
+  assert.equal(ready, 1);
+  assert.equal(send("event", { url: "/" }), false);
+  assert.equal(send("performance", { url: "/", duration: 9000 }), false);
+  assert.ok(send("event", { url: "/", name: "search_submit" }));
+  assert.equal(send("event", { url: "/search", referrer: "/" }).referrer, "");
+  assert.ok(send("performance", { url: "/search", duration: 50 }));
+  window.localStorage.getItem = () => { throw new Error("blocked"); };
+  window.dispatchEvent(new Event("pageshow"));
+  assert.equal(send("event", { url: "/" }), false);
+  window.localStorage.getItem = () => null;
+  window.dispatchEvent(new Event("pageshow"));
+  assert.equal(ready, 2);
+  assert.ok(send("event", { url: "/about-us" }));
+  assert.equal(scripts.length, 1);
 });
 
 test("production registers the hook before loading one tracker with monitoring enabled", () => {
@@ -112,28 +188,39 @@ test("restrict monitoring to numeric vitals and redacted error categories", () =
 });
 
 function analyticsBrowser(t) {
-  const [{ send }] = load();
+  const { window, scripts: [{ send }], storage } = browser();
   const events = [];
-  const storage = new Map();
   const tracker = {
     async track(name, data) {
       const event = send("event", { name, data, url: window.location.href });
       if (event) events.push(event);
     },
   };
-  globalThis.window = {
-    location: new URL(origin),
-    umami: tracker,
-    nubianBeforeSend: send,
-    sessionStorage: {
-      getItem: key => storage.get(key),
-      setItem: (key, value) => storage.set(key, value),
-      removeItem: key => storage.delete(key),
-    },
-  };
+  window.umami = tracker;
+  globalThis.window = window;
   t.after(() => { delete globalThis.window; });
   return { events, storage, tracker };
 }
+
+test("excluded activity cannot create or replay search and paper events", t => {
+  const { events, storage } = analyticsBrowser(t);
+  startSearch();
+  assert.equal(storage.size, 1);
+  window.localStorage.getItem = () => "1";
+  window.dispatchEvent(Object.assign(new Event("storage"), { key: "umami.disabled" }));
+  assert.equal(storage.size, 0);
+  startSearch();
+  assert.equal(storage.size, 0);
+  window.location = new URL("/paper/example", origin);
+  recordPaperPdfClick({ id: 2, status: "published" });
+  recordAbstractProgress({ id: 2, status: "published" }, 50);
+  window.localStorage.getItem = () => null;
+  window.dispatchEvent(Object.assign(new Event("storage"), { key: "umami.disabled" }));
+  recordPaperPdfClick({ id: 2, status: "published" });
+  window.location = new URL("/search?q=test", origin);
+  recordSearchResults(5);
+  assert.deepEqual(events.map(event => event.name), ["search_submit", "paper_pdf_click"]);
+});
 
 test("signup and upload attempts report only event names without storing form data", t => {
   const { events, storage } = analyticsBrowser(t);

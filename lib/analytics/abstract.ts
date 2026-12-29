@@ -17,6 +17,7 @@ export function observeAbstract(
   let activeMs = 0;
   let inView = false;
   let stopped = false;
+  let watching = false;
   let timer: number | undefined;
 
   function visibleRange() {
@@ -70,7 +71,7 @@ export function observeAbstract(
   }
 
   function update() {
-    if (stopped) return;
+    if (stopped || !watching) return;
     if (!inView || document.hidden || !document.hasFocus()) return pause();
     if (timer !== undefined) return;
     timer = window.setInterval(sample, sampleMs);
@@ -82,25 +83,34 @@ export function observeAbstract(
     update();
   });
 
-  function stop() {
-    stopped = true;
+  function suspend() {
+    watching = false;
+    inView = false;
     pause();
     observer.disconnect();
-    window.removeEventListener("nubian:analytics-ready", start);
     document.removeEventListener("visibilitychange", update);
     window.removeEventListener("focus", update);
     window.removeEventListener("blur", pause);
   }
 
+  function stop() {
+    stopped = true;
+    suspend();
+    window.removeEventListener("nubian:analytics-ready", start);
+    window.removeEventListener("nubian:analytics-paused", suspend);
+  }
+
   function start() {
-    if (stopped || !window.nubianBeforeSend || !window.umami) return;
+    if (stopped || watching || !window.nubianBeforeSend || !window.umami || !window.nubianCanTrack?.()) return;
+    watching = true;
     document.addEventListener("visibilitychange", update);
     window.addEventListener("focus", update);
     window.addEventListener("blur", pause);
     observer.observe(element);
   }
 
-  if (window.umami) start();
-  else window.addEventListener("nubian:analytics-ready", start, { once: true });
+  window.addEventListener("nubian:analytics-paused", suspend);
+  window.addEventListener("nubian:analytics-ready", start);
+  start();
   return stop;
 }

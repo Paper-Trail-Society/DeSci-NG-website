@@ -21,6 +21,7 @@ type EventData = Record<string, number | ResultTarget>;
 
 declare global {
   interface Window {
+    nubianCanTrack?: () => boolean;
     nubianBeforeSend?: (type: string, payload: unknown) => unknown;
     umami?: { track: (name: AnalyticsEvent, data: EventData) => Promise<unknown> };
   }
@@ -31,7 +32,7 @@ const pendingLifetime = 60_000;
 
 function track(name: AnalyticsEvent, data: EventData) {
   try {
-    if (window.nubianBeforeSend) {
+    if (window.nubianBeforeSend && window.nubianCanTrack?.()) {
       void window.umami?.track(name, data).catch(() => {});
     }
   } catch {
@@ -50,7 +51,7 @@ export function recordCommentPosted({ id, status }: Pick<Paper, "id" | "status">
 // The form reloads the document; category links navigate in place. Only carry
 // the action type and numeric filter IDs across that boundary, never the query.
 export function startSearch(filter?: { fieldId: number; categoryId: number | null }) {
-  if (!window.nubianBeforeSend || !window.umami) return;
+  if (!window.nubianBeforeSend || !window.umami || !window.nubianCanTrack?.()) return;
   const data: EventData = {};
   if (filter) {
     data.fieldId = filter.fieldId;
@@ -65,7 +66,7 @@ export function startSearch(filter?: { fieldId: number; categoryId: number | nul
 }
 
 export function recordSearchResults(total: number) {
-  if (!window.nubianBeforeSend || !window.umami) return;
+  if (!window.nubianBeforeSend || !window.umami || !window.nubianCanTrack?.()) return;
   const { pathname, search } = window.location;
   if (pathname !== "/search") return;
   const params = new URLSearchParams(search);

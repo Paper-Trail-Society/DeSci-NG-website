@@ -3,11 +3,14 @@
   const origin = "https://nubianresearch.com";
   if (window.location.origin !== origin) return;
 
-  try {
-    if (window.localStorage.getItem("umami.disabled")) return;
-  } catch {
-    // If we cannot check the browser's opt-out, don't count the visit.
-    return;
+  const optOutKey = "umami.disabled";
+
+  function canTrack() {
+    try {
+      return !!publicPath(window.location.pathname) && !window.localStorage.getItem(optOutKey);
+    } catch {
+      return false;
+    }
   }
 
   const publicPages = new Set([
@@ -114,8 +117,14 @@
     return false;
   }
 
+  let requested = false;
+  let active;
+  let resumedOn;
+  let skipTiming = false;
+
+  window.nubianCanTrack = canTrack;
   window.nubianBeforeSend = (type, payload) => {
-    if (!payload?.url) return false;
+    if (!payload?.url || !canTrack()) return false;
     let page;
     try {
       page = pageUrl(payload.url);
@@ -137,16 +146,23 @@
     }
 
     if (type !== "performance" && type !== "event") return false;
+    // Umami flushes the previous page's timings on navigation, before the new view.
+    if (type === "performance" && skipTiming) return false;
     const clean = {
       website, screen, language, hostname: page.hostname, url: page.href,
-      referrer: referrerUrl(payload.referrer),
+      referrer: skipTiming ? "" : referrerUrl(payload.referrer),
     };
     if (type === "event" && (payload.name || payload.data)) {
       const data = eventData(payload.name, payload.data, page);
       if (!data) return false;
       return { ...clean, name: payload.name, data };
     }
-    if (type === "performance") {
+    if (type === "event") {
+      const initialView = resumedOn === page.href;
+      resumedOn = undefined;
+      if (initialView) return false;
+      skipTiming = false;
+    } else {
       for (const key of ["lcp", "cls", "inp", "fcp", "ttfb", "duration"]) {
         if (Number.isFinite(payload[key])) clean[key] = payload[key];
       }
@@ -154,15 +170,51 @@
     return clean;
   };
 
-  const script = document.createElement("script");
-  script.src = "https://cloud.umami.is/script.js";
-  script.referrerPolicy = "no-referrer";
-  script.dataset.websiteId = "4b54eb0f-a700-48c1-b293-cbd68bb9689f";
-  script.dataset.domains = "nubianresearch.com";
-  script.dataset.beforeSend = "nubianBeforeSend";
-  script.dataset.excludeHash = "true";
-  script.dataset.performance = "true";
-  script.dataset.errors = "true";
-  script.onload = () => window.dispatchEvent(new Event("nubian:analytics-ready"));
-  document.head.appendChild(script);
+  function syncTracking(event) {
+    const allowed = canTrack();
+    if (allowed === active) return;
+    // A tab that was already open on opt-in isn't a new visit.
+    resumedOn = allowed && active === false && event?.type !== "nubian:route-change"
+      ? pageUrl(window.location.href)?.href
+      : undefined;
+    active = allowed;
+    if (!allowed) {
+      skipTiming = true;
+      try {
+        window.sessionStorage.removeItem("nubian.pendingSearch");
+      } catch {
+        // Tab storage may be unavailable too.
+      }
+      window.dispatchEvent(new Event("nubian:analytics-paused"));
+      return;
+    }
+
+    // Resume existing tabs without reloading the document or installing Umami twice.
+    const ready = () => {
+      if (canTrack()) window.dispatchEvent(new Event("nubian:analytics-ready"));
+    };
+    if (requested) {
+      if (window.umami) ready();
+      return;
+    }
+    requested = true;
+    const script = document.createElement("script");
+    script.src = "https://cloud.umami.is/script.js";
+    script.referrerPolicy = "no-referrer";
+    script.dataset.websiteId = "4b54eb0f-a700-48c1-b293-cbd68bb9689f";
+    script.dataset.domains = "nubianresearch.com";
+    script.dataset.beforeSend = "nubianBeforeSend";
+    script.dataset.excludeHash = "true";
+    script.dataset.performance = "true";
+    script.dataset.errors = "true";
+    script.onload = ready;
+    document.head.appendChild(script);
+  }
+
+  window.addEventListener("storage", event => {
+    if (event.key === optOutKey || event.key === null) syncTracking(event);
+  });
+  window.addEventListener("pageshow", syncTracking);
+  window.addEventListener("nubian:route-change", syncTracking);
+  syncTracking();
 })();
