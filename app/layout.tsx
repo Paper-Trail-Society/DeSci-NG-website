@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
+import AnalyticsNavigation from "./analytics-navigation";
 
 const spaceGrotesk = Space_Grotesk({
   weight: ["400", "500", "700"],
@@ -36,6 +37,7 @@ export default function RootLayout({
         )}
       </head>
       <body className={`${spaceGrotesk.className} antialiased`}>
+        {process.env.NODE_ENV === "production" && <AnalyticsNavigation />}
         <ReactQueryProviders>
           <AuthProvider>
             <PublicNav />

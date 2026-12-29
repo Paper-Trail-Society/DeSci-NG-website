@@ -15,6 +15,7 @@ function viewport(t) {
     location: new URL("https://nubianresearch.com/paper/example"),
     innerHeight: 560,
     nubianBeforeSend: () => {},
+    nubianCanTrack: () => true,
     umami: {},
     setInterval(fn, ms) {
       assert.equal(ms, 1000);
@@ -134,6 +135,25 @@ test("only focused, visible time counts across interruptions", t => {
   assert.deepEqual(v.progress, [25, 50]);
   v.tick(12);
   assert.deepEqual(v.progress, [25, 50, "engaged"]);
+});
+
+test("reading stops while excluded and resumes without credit for excluded time", t => {
+  const v = viewport(t);
+  const stop = v.start();
+  v.enter();
+  v.tick(2);
+  window.dispatchEvent(new Event("nubian:analytics-paused"));
+  assert.equal(v.watching(), false);
+  v.tick(12);
+  window.dispatchEvent(new Event("nubian:analytics-ready"));
+  v.enter();
+  v.tick(7);
+  assert.deepEqual(v.progress, [25, 50]);
+  v.tick();
+  assert.deepEqual(v.progress, [25, 50, "engaged"]);
+  stop();
+  window.dispatchEvent(new Event("nubian:analytics-ready"));
+  assert.equal(v.watching(), false);
 });
 
 test("delayed tracker startup, cleanup and navigation cannot leak across views", t => {
