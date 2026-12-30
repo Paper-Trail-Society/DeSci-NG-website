@@ -67,7 +67,7 @@ export function RouteGuard({
   // Show loading state while checking authentication
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center py-20">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
       </div>
     );
@@ -81,7 +81,7 @@ export function RouteGuard({
 
   if (pathname !== '/' && needsAuth && !isAuthenticated) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center py-20">
         <div className="text-center">
           <p>Redirecting to login...</p>
         </div>

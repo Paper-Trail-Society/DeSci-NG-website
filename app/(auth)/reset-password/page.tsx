@@ -97,7 +97,7 @@ function ResetPasswordContent() {
   }
 
   return (
-    <div className="items-center justify-items-center min-h-screen">
+    <div className="items-center justify-items-center">
       <main className="flex flex-col items-center py-20 w-full">
         <Link href="/">
           <Image
@@ -182,7 +182,7 @@ export default function ResetPassword() {
   return (
     <Suspense
       fallback={
-        <div className="items-center justify-items-center min-h-screen">
+        <div className="items-center justify-items-center">
           <main className="flex flex-col items-center py-20 w-full">
             <Link href="/">
               <Image

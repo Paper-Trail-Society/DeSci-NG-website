@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function AnalyticsPreferencesPage() {
   return (
-    <main className="mx-auto min-h-screen max-w-xl py-10 sm:py-16">
+    <main className="mx-auto max-w-xl py-10 sm:py-16">
       <Text as="h1" weight="bold" className="text-2xl sm:text-3xl">
         Analytics preferences
       </Text>

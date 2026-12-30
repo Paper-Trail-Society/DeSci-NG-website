@@ -36,13 +36,13 @@ export default function RootLayout({
           <script defer src="/nubian-analytics.js"></script>
         )}
       </head>
-      <body className={`${spaceGrotesk.className} antialiased`}>
+      <body className={`${spaceGrotesk.className} flex min-h-dvh flex-col antialiased`}>
         {process.env.NODE_ENV === "production" && <AnalyticsNavigation />}
         <ReactQueryProviders>
           <AuthProvider>
             <PublicNav />
-            <div className="max-w-6xl mx-auto px-6 pt-4 md:px-0 md:py-8">
-            {children}
+            <div className="mx-auto w-full max-w-6xl grow px-6 pt-4 md:px-0 md:py-8">
+              {children}
             </div>
           </AuthProvider>
         </ReactQueryProviders>

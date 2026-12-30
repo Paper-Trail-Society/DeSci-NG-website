@@ -16,7 +16,7 @@ function DashboardContent() {
 
   // Show loading while redirecting
   return (
-    <div className="items-center justify-items-center min-h-screen">
+    <div className="items-center justify-items-center">
       <main className="flex flex-col items-center justify-center py-20 w-full">
         <Loader2 size={32} className="animate-spin" />
         <Text className="mt-4">Redirecting...</Text>
