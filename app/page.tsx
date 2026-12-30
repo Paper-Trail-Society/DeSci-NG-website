@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <div>
-      <div className="items-center justify-items-center min-h-screen">
+      <div className="items-center justify-items-center">
         <main className="flex flex-col items-center w-full pt-4 md:pt-4">
           <HeroSection />
           <section className="w-full">

@@ -68,7 +68,7 @@ function LoginContent() {
   // Show loading while checking auth
   if (isLoading) {
     return (
-      <div className="items-center justify-items-center min-h-screen">
+      <div className="items-center justify-items-center">
         <main className="flex flex-col items-center justify-center py-20 w-full">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
         </main>
@@ -79,7 +79,7 @@ function LoginContent() {
   // Don't render login form if user should be redirected
   if (shouldRedirect) {
     return (
-      <div className="items-center justify-items-center min-h-screen">
+      <div className="items-center justify-items-center">
         <main className="flex flex-col items-center justify-center py-20 w-full">
           <div className="text-center">
             <p>Redirecting...</p>
@@ -90,7 +90,7 @@ function LoginContent() {
   }
 
   return (
-    <div className="items-center justify-items-center min-h-screen">
+    <div className="items-center justify-items-center">
       <main className="flex flex-col items-center py-20 w-full">
         <Link href="/">
           <Image

@@ -46,7 +46,7 @@ function ProfileContent() {
   return (
     <div className="bg-white">
       <div className="mx-auto max-w-[1440px] p-container-base md:p-container-lg">
-        <section className="mx-auto sm:mx-0 flex w-full max-w-4xl flex-col gap-6">
+        <section className="mx-auto flex w-full max-w-4xl flex-col gap-6">
           <Card className="border-[#f0d8d8] bg-[linear-gradient(180deg,#fff9f8_0%,#ffffff_100%)] shadow-[0_22px_60px_-44px_rgba(181,34,33,0.45)]">
             <CardContent className="space-y-6 p-6 md:p-8">
               <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

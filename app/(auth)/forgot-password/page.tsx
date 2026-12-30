@@ -99,7 +99,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="items-center justify-items-center min-h-screen">
+    <div className="items-center justify-items-center">
       <main className="flex flex-col items-center py-20 w-full space-y-4">
         <section className="md:w-1/3 w-full mx-auto space-y-4 px-8">
           <section className="flex justify-center">

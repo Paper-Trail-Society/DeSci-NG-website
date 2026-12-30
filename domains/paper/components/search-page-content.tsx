@@ -71,7 +71,7 @@ const SearchPageContent = () => {
 
   return (
     <div>
-      <div className="items-center justify-items-center min-h-screen">
+      <div className="items-center justify-items-center">
         <main className="flex flex-col gap-8 items-center py-10 px-4 w-full">
           <div className="w-full">
             <Button
