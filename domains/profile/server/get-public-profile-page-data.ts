@@ -1,4 +1,5 @@
 import { PaginatedPapersResponse } from "@/domains/paper/types";
+import { notFound } from "next/navigation";
 import { PublicProfile } from "../types";
 
 const EMPTY_PAPERS: PaginatedPapersResponse = {
@@ -32,23 +33,14 @@ export const getPublicProfileById = async (
     return null;
   }
 
-  try {
-    const response = await fetch(
-      `${apiUrl}/profile/${encodeURIComponent(userId)}`,
-      {
-        cache: "no-store",
-      },
-    );
+  const response = await fetch(`${apiUrl}/profile/${encodeURIComponent(userId)}`, {
+    cache: "no-store",
+  }).catch(() => null);
 
-    if (!response.ok) {
-      return null;
-    }
+  if (response?.status === 404) notFound();
+  if (!response?.ok) return null;
 
-    const json = (await response.json());
-    return json;
-  } catch {
-    return null;
-  }
+  return response.json().catch(() => null);
 };
 
 export const getPublishedPapersByUserId = async (

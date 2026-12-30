@@ -1,4 +1,5 @@
 "use client";
+import PageMessage from "@/components/shared/page-message";
 import { Text } from "@/components/ui/text";
 import { FileTextIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -146,13 +147,15 @@ const PaperAbstract = ({ paper }: { paper: Paper }) => (
 const ViewPaperContent = ({ paperId }: { paperId: string }) => {
   const { data: paper, isPending } = useGetPaper({ id: paperId });
 
-  if (!paper) {
+  if (isPending) {
     return (
       <Text as="p" size="md" className="text-center text-muted-foreground">
-        {isPending ? "Loading paper..." : "Paper not found"}
+        Loading paper...
       </Text>
     );
   }
+
+  if (!paper) return <PageMessage title="Paper unavailable" />;
 
   return (
     <article className="flex flex-col gap-7">

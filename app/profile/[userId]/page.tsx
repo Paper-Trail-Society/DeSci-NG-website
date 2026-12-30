@@ -1,5 +1,4 @@
-import { Card } from "@/components/ui/card";
-import { Text } from "@/components/ui/text";
+import PageMessage from "@/components/shared/page-message";
 import ProfileHeadingSection from "@/domains/profile/components/profile-heading-section";
 import ProfilePublishedPapersSection from "@/domains/profile/components/profile-published-papers-section";
 import {
@@ -55,20 +54,7 @@ const ProfilePage = async ({ params, searchParams }: ProfilePageProps) => {
   ]);
 
   if (!profile) {
-    return (
-      <div className="py-10">
-        <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-          <Card className="border-profile-cardBorder bg-profile-card p-6 shadow-profile-card">
-            <Text as="h1" size={"xl"} weight={"semibold"} className="text-profile-title">
-              Profile unavailable
-            </Text>
-            <Text size={"sm"} className="mt-2 text-profile-subtitle">
-              This user doesn&apos;t exist.
-            </Text>
-          </Card>
-        </section>
-      </div>
-    );
+    return <PageMessage title="Profile unavailable" />;
   }
 
   return (
