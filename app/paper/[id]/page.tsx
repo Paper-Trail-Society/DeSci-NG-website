@@ -1,3 +1,4 @@
+import PageMessage from "@/components/shared/page-message";
 import PaperSearchInput from "@/components/shared/paper-search-input";
 import ViewPaperContent from "@/domains/paper/components/view-paper-content";
 import { Paper } from "@/domains/paper/types";
@@ -7,94 +8,51 @@ import {
   QueryClient,
   dehydrate,
 } from "@tanstack/react-query";
-import { Metadata, ResolvingMetadata } from "next";
+import { Metadata } from "next";
 import { cookies } from "next/headers";
+import { notFound } from "next/navigation";
+import { cache } from "react";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: { [key: string]: string | string[] | undefined };
 };
 
-export async function generateMetadata(
-  { params, searchParams }: Props,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const paperId = (await params).id;
-
-  const cookieStore = cookies();
-  const cookieHeader = (await cookieStore)
+const getPaper = cache(async (id: string): Promise<Paper | null> => {
+  const cookie = (await cookies())
     .getAll()
     .map(({ name, value }) => `${name}=${value}`)
     .join("; ");
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/papers/${id}`, {
+    headers: cookie ? { cookie } : {},
+    cache: "no-store",
+  }).catch(() => null);
 
-  const headers: Record<string, string> = {};
-  if (cookieHeader) {
-    headers["cookie"] = cookieHeader;
-  }
+  if (response?.status === 404) notFound();
+  if (!response?.ok) return null;
 
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/papers/${paperId}`,
-      {
-        headers,
-        cache: "no-store",
-      },
-    );
+  return response.json().catch(() => null);
+});
 
-    if (!response.ok) {
-      return {
-        title: "Paper | Nubian Research",
-        description: "View research papers published on Nubian Research.",
-      };
-    }
-
-    const paper = (await response.json()) as Paper;
-
-    return {
-      title: paper.title,
-      description: paper.abstract,
-    };
-  } catch {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const paper = await getPaper((await params).id);
+  if (!paper) {
     return {
       title: "Paper | Nubian Research",
       description: "View research papers published on Nubian Research.",
     };
   }
+
+  return { title: paper.title, description: paper.abstract };
 }
 
-const Page = async ({ params }: { params: Promise<{ id: string }> }) => {
+const Page = async ({ params }: Props) => {
   const { id } = await params;
+  const paper = await getPaper(id);
+
+  if (!paper) return <PageMessage title="Paper unavailable" />;
+
   const queryClient = new QueryClient();
-
-  await queryClient.ensureQueryData({
-    queryKey: paperKeys.detail(id),
-    queryFn: async () => {
-      const cookieStore = cookies();
-      const cookieHeader = (await cookieStore).getAll()
-        .map(({ name, value }) => `${name}=${value}`)
-        .join("; ");
-
-      const headers: Record<string, string> = {};
-      if (cookieHeader) {
-        headers["cookie"] = cookieHeader;
-      }
-
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/papers/${id}`,
-        {
-          headers,
-          cache: "no-store",
-        },
-      );
-      let paper = null;
-
-      if (res.ok) {
-        paper = (await res.json()) as Paper;
-      }
-
-      return paper;
-    },
-  });
+  queryClient.setQueryData(paperKeys.detail(id), paper);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

@@ -19,6 +19,7 @@ import { useDebouncedCallback } from "use-debounce";
 import { toast } from "sonner";
 
 import { RouteGuard } from "@/components/auth/route-guard";
+import PageMessage from "@/components/shared/page-message";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -517,7 +518,7 @@ function EditPaper() {
   }
 
   if (!paper) {
-    return <div>404</div>;
+    return <PageMessage title="Paper unavailable" />;
   }
 
   return (
