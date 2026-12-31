@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import type { Paper } from "./types";
 
-const siteOrigin = "https://nubianresearch.com";
+export const siteOrigin = "https://nubianresearch.com";
+
+export function paperUrl(value: Paper["slug"]) {
+  const slug = value?.trim();
+  if (!slug || slug === "." || slug === ".." || /[/\\?#]/.test(slug)) {
+    return undefined;
+  }
+  return `${siteOrigin}/paper/${encodeURIComponent(slug)}`;
+}
 
 export function paperMetadata(
   paper: Pick<Paper, "title" | "abstract" | "slug" | "status">,
@@ -11,12 +19,8 @@ export function paperMetadata(
   }
 
   const metadata: Metadata = { title: paper.title, description: paper.abstract };
-  const slug = paper.slug?.trim();
-  if (slug && slug !== "." && slug !== ".." && !/[/\\?#]/.test(slug)) {
-    metadata.alternates = {
-      canonical: `${siteOrigin}/paper/${encodeURIComponent(slug)}`,
-    };
-  }
+  const canonical = paperUrl(paper.slug);
+  if (canonical) metadata.alternates = { canonical };
   return metadata;
 }
 
