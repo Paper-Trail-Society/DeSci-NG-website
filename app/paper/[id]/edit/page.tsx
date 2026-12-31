@@ -553,7 +553,7 @@ function EditPaper() {
                   </div>
 
                   <Text className="text-sm font-semibold text-[#B52221]">
-                    <Link href={`/paper/${id}`} className="hover:underline">
+                    <Link href={`/paper/${paper.slug || id}`} className="hover:underline">
                       View published version
                     </Link>
                   </Text>

@@ -1,6 +1,7 @@
 import PageMessage from "@/components/shared/page-message";
 import PaperSearchInput from "@/components/shared/paper-search-input";
 import ViewPaperContent from "@/domains/paper/components/view-paper-content";
+import { paperMetadata } from "@/domains/paper/metadata";
 import { Paper } from "@/domains/paper/types";
 import { paperKeys } from "@/lib/react-query/query-keys";
 import {
@@ -42,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  return { title: paper.title, description: paper.abstract };
+  return paperMetadata(paper);
 }
 
 const Page = async ({ params }: Props) => {
