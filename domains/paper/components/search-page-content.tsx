@@ -7,9 +7,11 @@ import { Text } from "@/components/ui/text";
 import PaperCard from "@/domains/paper/components/paper-card";
 import useGetPapers from "@/domains/paper/hooks/use-get-papers";
 import { recordResultClick, recordSearchResults } from "@/lib/analytics/events";
+import { pageHref } from "@/lib/utils/page-href";
 import { ChevronLeftIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 
 const SearchPageContent = () => {
   const searchParams = useSearchParams();
@@ -29,7 +31,9 @@ const SearchPageContent = () => {
     page: currentPageNumber,
   });
 
-  const totalPages = response ? Math.ceil(response.total / response.size) : 1;
+  const totalPages = response && response.size > 0
+    ? Math.ceil(response.total / response.size)
+    : 1;
   const hasSearch = Boolean(searchQuery.trim() || fieldId || categoryId);
   const total = response?.total;
 
@@ -46,20 +50,7 @@ const SearchPageContent = () => {
     return () => window.removeEventListener("nubian:analytics-ready", report);
   }, [isSuccess, total, hasSearch, currentPageNumber, searchQuery, fieldId, categoryId]);
 
-  // searchParams with a provided key/value pair
-  const createQueryString = useCallback(
-    (name: string, value: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set(name, value);
-
-      return params.toString();
-    },
-    [searchParams],
-  );
-
-  const handlePageChange = (page: number) => {
-    router.push(pathname + "?" + createQueryString("page", page.toString()));
-  };
+  const getPageHref = (page: number) => pageHref(pathname, searchParams, page);
 
   const handleBack = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -144,7 +135,7 @@ const SearchPageContent = () => {
             <Pagination
               currentPage={currentPageNumber}
               totalPages={totalPages}
-              onPageChange={handlePageChange}
+              getPageHref={getPageHref}
             />
           </div>
 
@@ -152,12 +143,14 @@ const SearchPageContent = () => {
           {!isLoadingPapers && response && currentPageNumber < totalPages && (
             <div className="w-full md:hidden justify-center">
               <Button
+                asChild
                 size="lg"
                 variant="destructive"
-                className="mx-auto"
-                onClick={() => handlePageChange(currentPageNumber + 1)}
+                className="mx-auto w-fit"
               >
-                Load more papers
+                <Link href={getPageHref(currentPageNumber + 1)} prefetch={false}>
+                  Load more papers
+                </Link>
               </Button>
             </div>
           )}
