@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SearchPageContent from "@/domains/paper/components/search-page-content";
+import { catalogueMetadata } from "@/domains/paper/metadata";
 import { PaginatedPapersResponse } from "@/domains/paper/types";
 import { paperKeys } from "@/lib/react-query/query-keys";
 import {
@@ -8,17 +9,11 @@ import {
   QueryClient,
 } from "@tanstack/react-query";
 
-export const metadata: Metadata = {
-  title: "Nubian Research | Explore Papers",
-  description:
-    "Search and explore open-access papers across disciplines on Nubian Research.",
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const Page = async ({
-  searchParams,
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) => {
+async function getSearchParams({ searchParams }: Props) {
   const params = await searchParams;
   const getParam = (key: string) => {
     const value = params[key];
@@ -31,6 +26,20 @@ const Page = async ({
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0
     ? requestedPage
     : 1;
+  return { search, fieldId, categoryId, page };
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  return {
+    title: "Nubian Research | Explore Papers",
+    description:
+      "Search and explore open-access papers across disciplines on Nubian Research.",
+    ...catalogueMetadata(await getSearchParams(props)),
+  };
+}
+
+const Page = async (props: Props) => {
+  const { search, fieldId, categoryId, page } = await getSearchParams(props);
   const queryClient = new QueryClient();
   const requestParams = new URLSearchParams({ page: page.toString() });
   if (search) requestParams.set("search", search);
